@@ -2,6 +2,7 @@ package com.razorpay;
 
 import java.io.File;
 import java.io.IOException;
+import java.net.Proxy;
 import java.security.KeyStore;
 import java.security.KeyStoreException;
 import java.security.NoSuchAlgorithmException;
@@ -18,6 +19,7 @@ import javax.net.ssl.X509TrustManager;
 
 import org.json.JSONObject;
 
+import okhttp3.Authenticator;
 import okhttp3.HttpUrl;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
@@ -64,6 +66,10 @@ class ApiUtils {
     }
   }
 
+  static OkHttpClient createProxyClient(Proxy proxy, Authenticator proxyAuthenticator) {
+    return client.newBuilder().proxy(proxy).proxyAuthenticator(proxyAuthenticator).build();
+  }
+
   private enum Method {
     GET, POST, PUT, PATCH, DELETE
   }
@@ -74,6 +80,11 @@ class ApiUtils {
   }
 
   static Response postRequest(String version, String path, JSONObject requestObject, String auth, String host)
+      throws RazorpayException {
+    return postRequest(version, path, requestObject, auth, host, null);
+  }
+
+  static Response postRequest(String version, String path, JSONObject requestObject, String auth, String host, OkHttpClient httpClient)
       throws RazorpayException {
 
     HttpUrl.Builder builder = getBuilder(version, path, host);
@@ -89,7 +100,7 @@ class ApiUtils {
 
     Request request =
         createRequest(Method.POST.name(), builder.build().toString(), requestBody, auth);
-    return processRequest(request);
+    return processRequest(request, httpClient);
   }
 
   static Response putRequest(String version, String path, JSONObject requestObject, String auth)
@@ -99,6 +110,11 @@ class ApiUtils {
 
   static Response putRequest(String version, String path, JSONObject requestObject, String auth, String host)
       throws RazorpayException {
+    return putRequest(version, path, requestObject, auth, host, null);
+  }
+
+  static Response putRequest(String version, String path, JSONObject requestObject, String auth, String host, OkHttpClient httpClient)
+      throws RazorpayException {
 
     HttpUrl.Builder builder = getBuilder(version, path, host);
 
@@ -107,7 +123,7 @@ class ApiUtils {
 
     Request request =
         createRequest(Method.PUT.name(), builder.build().toString(), requestBody, auth);
-    return processRequest(request);
+    return processRequest(request, httpClient);
   }
 
   static Response patchRequest(String version, String path, JSONObject requestObject, String auth)
@@ -117,6 +133,11 @@ class ApiUtils {
 
   static Response patchRequest(String version, String path, JSONObject requestObject, String auth, String host)
       throws RazorpayException {
+    return patchRequest(version, path, requestObject, auth, host, null);
+  }
+
+  static Response patchRequest(String version, String path, JSONObject requestObject, String auth, String host, OkHttpClient httpClient)
+      throws RazorpayException {
 
     HttpUrl.Builder builder = getBuilder(version, path, host);
 
@@ -125,7 +146,7 @@ class ApiUtils {
 
     Request request =
         createRequest(Method.PATCH.name(), builder.build().toString(), requestBody, auth);
-    return processRequest(request);
+    return processRequest(request, httpClient);
   }
 
   static Response getRequest(String version, String path, JSONObject requestObject, String auth)
@@ -135,11 +156,16 @@ class ApiUtils {
 
   static Response getRequest(String version, String path, JSONObject requestObject, String auth, String host)
       throws RazorpayException {
+    return getRequest(version, path, requestObject, auth, host, null);
+  }
+
+  static Response getRequest(String version, String path, JSONObject requestObject, String auth, String host, OkHttpClient httpClient)
+      throws RazorpayException {
 
     HttpUrl.Builder builder = getBuilder(version, path, host);
     addQueryParams(builder, requestObject);
     Request request = createRequest(Method.GET.name(), builder.build().toString(), null, auth);
-    return processRequest(request);
+    return processRequest(request, httpClient);
   }
 
   static Response deleteRequest(String version, String path, JSONObject requestObject, String auth)
@@ -149,12 +175,17 @@ class ApiUtils {
 
   static Response deleteRequest(String version, String path, JSONObject requestObject, String auth, String host)
       throws RazorpayException {
+    return deleteRequest(version, path, requestObject, auth, host, null);
+  }
+
+  static Response deleteRequest(String version, String path, JSONObject requestObject, String auth, String host, OkHttpClient httpClient)
+      throws RazorpayException {
 
     HttpUrl.Builder builder = getBuilder(version, path, host);
     addQueryParams(builder, requestObject);
 
     Request request = createRequest(Method.DELETE.name(), builder.build().toString(), null, auth);
-    return processRequest(request);
+    return processRequest(request, httpClient);
   }
 
   private static HttpUrl.Builder getBuilder(String version, String path, String host) {
@@ -213,9 +244,9 @@ class ApiUtils {
     }
   }
 
-  private static Response processRequest(Request request) throws RazorpayException {
+  private static Response processRequest(Request request, OkHttpClient httpClient) throws RazorpayException {
     try {
-      return client.newCall(request).execute();
+      return (httpClient != null ? httpClient : client).newCall(request).execute();
     } catch (IOException e) {
       throw new RazorpayException(e.getMessage());
     }

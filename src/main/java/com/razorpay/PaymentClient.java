@@ -4,6 +4,7 @@ import java.util.List;
 
 import org.json.JSONObject;
 
+import okhttp3.OkHttpClient;
 import okhttp3.Response;
 
 public class PaymentClient extends ApiClient {
@@ -13,6 +14,12 @@ public class PaymentClient extends ApiClient {
   PaymentClient(String auth) {
     super(auth);
     refundClient = new RefundClient(auth);
+  }
+
+  @Override
+  void setHttpClient(OkHttpClient httpClient) {
+    super.setHttpClient(httpClient);
+    refundClient.setHttpClient(httpClient);
   }
 
   public Payment fetch(String id) throws RazorpayException {
@@ -65,7 +72,7 @@ public class PaymentClient extends ApiClient {
 
   public List<Transfer> transfer(String id, JSONObject request) throws RazorpayException {
     Response response =
-        ApiUtils.postRequest(Constants.VERSION, String.format(Constants.PAYMENT_TRANSFER_CREATE, id), request, auth);
+        ApiUtils.postRequest(Constants.VERSION, String.format(Constants.PAYMENT_TRANSFER_CREATE, id), request, auth, Constants.API, httpClient);
     return processCollectionResponse(response);
   }
 

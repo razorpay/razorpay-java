@@ -12,11 +12,14 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import okhttp3.HttpUrl;
+import okhttp3.OkHttpClient;
 import okhttp3.Response;
 
 class ApiClient {
 
   String auth;
+
+  protected volatile OkHttpClient httpClient;
 
   private final String ENTITY = "entity";
 
@@ -38,12 +41,16 @@ class ApiClient {
     this.auth = auth;
   }
 
+  void setHttpClient(OkHttpClient httpClient) {
+    this.httpClient = httpClient;
+  }
+
   public <T extends Entity> T get(String version, String path, JSONObject requestObject) throws RazorpayException {
     return get(version, path, requestObject, Constants.API);
   }
 
   public <T extends Entity> T get(String version, String path, JSONObject requestObject, String host) throws RazorpayException {
-    Response response = ApiUtils.getRequest(version, path, requestObject, auth, host);
+    Response response = ApiUtils.getRequest(version, path, requestObject, auth, host, httpClient);
     return processResponse(response);
   }
 
@@ -52,7 +59,7 @@ class ApiClient {
   }
 
   public <T> T post(String version, String path, JSONObject requestObject, String host) throws RazorpayException {
-    Response response = ApiUtils.postRequest(version, path, requestObject, auth, host);
+    Response response = ApiUtils.postRequest(version, path, requestObject, auth, host, httpClient);
     return processResponse(response);
   }
 
@@ -61,7 +68,7 @@ class ApiClient {
   }
 
   public <T extends Entity> T put(String version, String path, JSONObject requestObject, String host) throws RazorpayException {
-    Response response = ApiUtils.putRequest(version, path, requestObject, auth, host);
+    Response response = ApiUtils.putRequest(version, path, requestObject, auth, host, httpClient);
     return processResponse(response);
   }
 
@@ -70,19 +77,19 @@ class ApiClient {
   }
 
   public <T extends Entity> T patch(String version, String path, JSONObject requestObject, String host) throws RazorpayException {
-    Response response = ApiUtils.patchRequest(version, path, requestObject, auth, host);
+    Response response = ApiUtils.patchRequest(version, path, requestObject, auth, host, httpClient);
     return processResponse(response);
   }
 
 
   <T extends Entity> ArrayList<T> getCollection(String version, String path, JSONObject requestObject)
           throws RazorpayException {
-    Response response = ApiUtils.getRequest(version, path, requestObject, auth);
+    Response response = ApiUtils.getRequest(version, path, requestObject, auth, Constants.API, httpClient);
     return processCollectionResponse(response);
   }
 
   public <T> T delete(String version, String path, JSONObject requestObject) throws RazorpayException {
-    Response response = ApiUtils.deleteRequest(version, path, requestObject, auth);
+    Response response = ApiUtils.deleteRequest(version, path, requestObject, auth, Constants.API, httpClient);
     return processDeleteResponse(response);
   }
 
