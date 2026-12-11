@@ -1,196 +1,376 @@
 package com.razorpay;
 
-import static org.junit.Assert.*;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertThrows;
 
-import java.io.BufferedReader;
-import java.io.InputStreamReader;
-import java.io.OutputStream;
+import java.io.IOException;
 import java.lang.reflect.Field;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.Proxy;
 import java.net.ProxySelector;
-import java.net.ServerSocket;
-import java.net.Socket;
 import java.net.SocketAddress;
 import java.net.URI;
-import java.nio.charset.StandardCharsets;
+import java.net.UnknownHostException;
 import java.util.Collections;
 import java.util.List;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
+import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
 import org.json.JSONObject;
 import org.junit.After;
 import org.junit.Before;
+import org.junit.BeforeClass;
 import org.junit.Test;
 
 import okhttp3.Authenticator;
 import okhttp3.Credentials;
 import okhttp3.OkHttpClient;
+import okhttp3.mockwebserver.MockResponse;
+import okhttp3.mockwebserver.MockWebServer;
+import okhttp3.mockwebserver.RecordedRequest;
+import okhttp3.mockwebserver.SocketPolicy;
+import okhttp3.mockwebserver.internal.tls.HeldCertificate;
+import okhttp3.mockwebserver.internal.tls.SslClient;
 
 public class ProxySupportTest {
+  private static final String CONNECT = "CONNECT " + Constants.HOSTNAME + ":443 HTTP/1.1";
+  private static final String CHALLENGE = "Basic realm=\"test\"";
+  private static SslClient tls;
+
   private ProxySelector previousSelector;
   private OkHttpClient previousClient;
   private Field clientField;
+  private OkHttpClient testClient;
+
+  @BeforeClass
+  public static void createCertificate() throws Exception {
+    HeldCertificate authority = new HeldCertificate.Builder()
+        .serialNumber("1")
+        .commonName("Razorpay proxy test CA")
+        .ca(1) // MockWebServer 3.10 omits the CA extension when the path length is zero.
+        .build();
+    HeldCertificate certificate = new HeldCertificate.Builder()
+        .serialNumber("2")
+        .commonName(Constants.HOSTNAME)
+        .subjectAlternativeName(Constants.HOSTNAME)
+        .issuedBy(authority)
+        .build();
+    tls = new SslClient.Builder()
+        .certificateChain(certificate, authority)
+        .build();
+  }
 
   @Before
   public void setUp() throws Exception {
     previousSelector = ProxySelector.getDefault();
-    ProxySelector.setDefault(new ProxySelector() {
-      @Override public List<Proxy> select(URI uri) {
-        return Collections.singletonList(new Proxy(Proxy.Type.HTTP, new InetSocketAddress("127.0.0.1", 1)));
-      }
-      @Override public void connectFailed(URI uri, SocketAddress address, java.io.IOException error) { }
-    });
     clientField = ApiUtils.class.getDeclaredField("client");
     clientField.setAccessible(true);
     previousClient = (OkHttpClient) clientField.get(null);
-    clientField.set(null, null);
+    ProxySelector.setDefault(selector(Proxy.NO_PROXY));
+    testClient = new OkHttpClient.Builder()
+        .sslSocketFactory(tls.socketFactory, tls.trustManager)
+        .dns(host -> {
+          if ("127.0.0.1".equals(host)) {
+            return Collections.singletonList(InetAddress.getByName(host));
+          }
+          throw new UnknownHostException(host);
+        })
+        .connectTimeout(3, TimeUnit.SECONDS)
+        .readTimeout(3, TimeUnit.SECONDS)
+        .build();
+    clientField.set(null, testClient);
   }
 
   @After
   public void tearDown() throws Exception {
-    if (clientField != null) clientField.set(null, previousClient);
-    ProxySelector.setDefault(previousSelector);
+    try {
+      if (clientField != null) {
+        clientField.set(null, previousClient);
+      }
+    } finally {
+      ProxySelector.setDefault(previousSelector);
+      if (testClient != null) {
+        testClient.connectionPool().evictAll();
+        testClient.dispatcher().executorService().shutdownNow();
+      }
+    }
   }
 
   @Test
-  public void routesRequestsThroughTheConfiguredProxyWithoutChangingOtherClients() throws Exception {
-    try (RecordingProxy first = new RecordingProxy(); RecordingProxy second = new RecordingProxy(); RecordingProxy defaultProxy = new RecordingProxy()) {
-      ProxySelector.setDefault(new ProxySelector() {
-        @Override public List<Proxy> select(URI uri) { return Collections.singletonList(defaultProxy.proxy()); }
-        @Override public void connectFailed(URI uri, SocketAddress address, java.io.IOException error) { }
-      });
-      RazorpayClient one = new RazorpayClient("key1", "secret1").setProxy(first.proxy());
-      RazorpayClient two = new RazorpayClient("key2", "secret2").setProxy(second.proxy());
-      RazorpayClient defaultClient = new RazorpayClient("key3", "secret3");
+  public void routesEachClientThroughItsOwnProxy() throws Exception {
+    try (MockWebServer first = server(true);
+         MockWebServer second = server(true);
+         MockWebServer system = server(true)) {
+      clientField.set(null, testClient.newBuilder().proxySelector(selector(proxy(system))).build());
+      enqueueTunnel(first);
+      enqueueTunnel(second);
+      enqueueTunnel(system);
+      first.enqueue(entity("order"));
+      second.enqueue(entity("order"));
+      system.enqueue(entity("order"));
 
-      assertThrows(RazorpayException.class, () -> one.orders.fetch("order_test"));
-      assertThrows(RazorpayException.class, () -> two.orders.fetch("order_test"));
-      assertThrows(RazorpayException.class, () -> defaultClient.orders.fetch("order_test"));
+      RazorpayClient one = newBasicClient().setProxy(proxy(first));
+      RazorpayClient two = newBasicClient().setProxy(proxy(second));
+      RazorpayClient defaultClient = newBasicClient();
 
-      assertTrue(first.received().startsWith("CONNECT api.razorpay.com:443 HTTP/1.1"));
-      assertTrue(second.received().startsWith("CONNECT api.razorpay.com:443 HTTP/1.1"));
-      assertTrue(defaultProxy.received().startsWith("CONNECT api.razorpay.com:443 HTTP/1.1"));
+      one.orders.fetch("order_one");
+      two.orders.fetch("order_two");
+      defaultClient.orders.fetch("order_default");
+
+      assertTunnelAndOrder(first, "order_one");
+      assertTunnelAndOrder(second, "order_two");
+      assertTunnelAndOrder(system, "order_default");
       assertNull(defaultClient.orders.httpClient);
     }
   }
 
   @Test
-  public void routesNestedRefundAndPaymentTransferRequestsThroughProxy() throws Exception {
-    RazorpayClient client = new RazorpayClient("key", "secret");
-    try (RecordingProxy refundProxy = new RecordingProxy()) {
-      client.setProxy(refundProxy.proxy());
-      assertThrows(RazorpayException.class, () -> client.payments.refund(new JSONObject()));
-      assertTrue(refundProxy.received().startsWith("CONNECT api.razorpay.com:443 HTTP/1.1"));
-    }
-    try (RecordingProxy transferProxy = new RecordingProxy()) {
-      client.setProxy(transferProxy.proxy());
-      assertThrows(RazorpayException.class, () -> client.payments.transfer("pay_test", new JSONObject()));
-      assertTrue(transferProxy.received().startsWith("CONNECT api.razorpay.com:443 HTTP/1.1"));
+  public void resetsToCurrentSystemSelectorAfterDisablingProxy() throws Exception {
+    try (MockWebServer system = server(true)) {
+      enqueueTunnel(system);
+      system.enqueue(entity("order"));
+      RazorpayClient client = newBasicClient().setProxy(Proxy.NO_PROXY);
+      ProxySelector.setDefault(selector(proxy(system)));
+
+      assertEquals(Proxy.NO_PROXY, client.orders.httpClient.proxy());
+      assertThrows(RazorpayException.class, () -> client.orders.fetch("order_direct"));
+      assertEquals(0, system.getRequestCount());
+
+      client.setProxy(null);
+      assertNull(client.orders.httpClient.proxy());
+      client.orders.fetch("order_system");
+      assertTunnelAndOrder(system, "order_system");
     }
   }
 
   @Test
   public void rejectsNullProxyAuthenticator() throws Exception {
-    RazorpayClient client = new RazorpayClient("key", "secret");
+    RazorpayClient client = newBasicClient();
     assertThrows(NullPointerException.class, () -> client.setProxy(Proxy.NO_PROXY, null));
     assertNull(client.orders.httpClient);
   }
 
   @Test
-  public void supportsDirectConnectionsAndRestoringTheSystemProxySelector() throws Exception {
-    RazorpayClient client = new RazorpayClient("key", "secret");
-    client.setProxy(Proxy.NO_PROXY);
-    assertEquals(Proxy.NO_PROXY, client.orders.httpClient.proxy());
-    client.setProxy(null);
-    assertNull(client.orders.httpClient.proxy());
-  }
+  public void routesSdkMethodsAndBearerAuthorizationThroughTheTunnel() throws Exception {
+    try (MockWebServer server = server(true)) {
+      enqueueTunnel(server);
+      server.enqueue(entity("order"));
+      server.enqueue(entity("order"));
+      server.enqueue(entity("customer"));
+      server.enqueue(entity("order"));
+      server.enqueue(new MockResponse().setResponseCode(204));
+      server.enqueue(collection());
+      server.enqueue(collection());
+      server.enqueue(entity("refund"));
+      server.enqueue(entity("refund"));
+      String token = syntheticValue();
+      RazorpayClient client = new RazorpayClient(token).setProxy(proxy(server));
+      JSONObject request = new JSONObject();
 
-  @Test
-  public void usesConfiguredProxyForAllHttpMethodsAndBearerAuthentication() throws Exception {
-    RazorpayClient client = new RazorpayClient("access-token");
-    for (int method = 0; method < 5; method++) {
-      try (RecordingProxy proxy = new RecordingProxy()) {
-        client.setProxy(proxy.proxy());
-        final int requestMethod = method;
-        assertThrows(RazorpayException.class, () -> {
-          switch (requestMethod) {
-            case 0: client.orders.fetch("order_test"); break;
-            case 1: client.orders.create(new JSONObject()); break;
-            case 2: client.customers.edit("cust_test", new JSONObject()); break;
-            case 3: client.orders.edit("order_test", new JSONObject()); break;
-            default: client.account.delete("acc_test");
-          }
-        });
-        assertTrue(proxy.received().startsWith("CONNECT api.razorpay.com:443 HTTP/1.1"));
-      }
+      client.orders.fetch("order_test");
+      client.orders.create(request);
+      client.customers.edit("cust_test", request);
+      client.orders.edit("order_test", request);
+      client.account.delete("acc_test");
+      client.orders.fetchAll(new JSONObject().put("count", 1));
+      client.payments.transfer("pay_test", request);
+      client.payments.refund(request);
+      client.refunds.create(request);
+
+      assertConnect(take(server));
+      String authorization = "Bearer " + token;
+      assertDestination(server, "GET", "/v1/orders/order_test", authorization);
+      assertDestination(server, "POST", "/v1/orders", authorization);
+      assertDestination(server, "PUT", "/v1/customers/cust_test", authorization);
+      assertDestination(server, "PATCH", "/v1/orders/order_test", authorization);
+      assertDestination(server, "DELETE", "/v2/accounts/acc_test", authorization);
+      assertDestination(server, "GET", "/v1/orders?count=1", authorization);
+      assertDestination(server, "POST", "/v1/payments/pay_test/transfers", authorization);
+      assertDestination(server, "POST", "/v1/refunds", authorization);
+      assertDestination(server, "POST", "/v1/refunds", authorization);
     }
   }
 
   @Test
-  public void authenticatesProxyChallengesWithoutSendingApiCredentialsToProxy() throws Exception {
-    try (RecordingProxy proxy = new RecordingProxy(true)) {
-      Authenticator authenticator = (route, response) -> response.request().newBuilder()
-          .header("Proxy-Authorization", Credentials.basic("proxy-user", "proxy-password"))
-          .build();
-      RazorpayClient client = new RazorpayClient("api-key", "api-secret").setProxy(proxy.proxy(), authenticator);
+  public void authenticatesARealChallengeWithoutLeakingCredentialsAcrossTheTunnel() throws Exception {
+    try (MockWebServer server = server(true)) {
+      server.enqueue(challenge());
+      enqueueTunnel(server);
+      server.enqueue(entity("order"));
+      String user = syntheticValue();
+      String password = syntheticValue();
+      String key = syntheticValue();
+      String secret = syntheticValue();
+      RazorpayClient client = new RazorpayClient(key, secret)
+          .setProxy(proxy(server), challengeAuthenticator(user, password));
+
+      client.orders.fetch("order_test");
+
+      RecordedRequest initial = take(server);
+      assertConnect(initial);
+      assertNull(initial.getHeader("Proxy-Authorization"));
+      RecordedRequest retry = take(server);
+      assertConnect(retry);
+      assertEquals(Collections.singletonList(Credentials.basic(user, password)),
+          retry.getHeaders().values("Proxy-Authorization"));
+      assertDestination(server, "GET", "/v1/orders/order_test", Credentials.basic(key, secret));
+    }
+  }
+
+  @Test
+  public void stopsWhenTheProxyRejectsCredentials() throws Exception {
+    try (MockWebServer server = server(false)) {
+      server.enqueue(challenge());
+      server.enqueue(challenge());
+      server.enqueue(new MockResponse().setResponseCode(502));
+      String user = syntheticValue();
+      String password = syntheticValue();
+      RazorpayClient client = newBasicClient()
+          .setProxy(proxy(server), challengeAuthenticator(user, password));
 
       assertThrows(RazorpayException.class, () -> client.orders.fetch("order_test"));
-      String requestHeaders = proxy.received();
-      assertTrue(requestHeaders.contains("Proxy-Authorization: " + Credentials.basic("proxy-user", "proxy-password")));
-      assertFalse(requestHeaders.contains("Authorization: " + Credentials.basic("api-key", "api-secret")));
+
+      RecordedRequest initial = take(server);
+      assertConnect(initial);
+      assertNull(initial.getHeader("Proxy-Authorization"));
+      RecordedRequest retry = take(server);
+      assertConnect(retry);
+      assertEquals(Collections.singletonList(Credentials.basic(user, password)),
+          retry.getHeaders().values("Proxy-Authorization"));
+      assertEquals(2, server.getRequestCount());
     }
   }
 
-  private static final class RecordingProxy implements AutoCloseable {
-    private final ServerSocket server;
-    private final ExecutorService worker = Executors.newSingleThreadExecutor();
-    private final Future<String> request;
+  @Test
+  public void allowsBasicCredentialsForAChangedChallengeAndCustomAuthenticationRounds() throws Exception {
+    String basic = Credentials.basic(syntheticValue(), syntheticValue());
+    verifyMultiRoundAuthentication(CHALLENGE, "Basic realm=\"another\"", basic);
+    String custom = "Custom " + syntheticValue();
+    verifyMultiRoundAuthentication("Custom", "Custom", custom);
+  }
 
-    RecordingProxy() throws Exception {
-      this(false);
-    }
-
-    RecordingProxy(boolean challenge) throws Exception {
-      server = new ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"));
-      server.setSoTimeout(5000);
-      request = worker.submit(() -> {
-        StringBuilder headers = new StringBuilder();
-        if (challenge) {
-          readRequest(headers, "HTTP/1.1 407 Proxy Authentication Required\r\nProxy-Authenticate: Basic realm=\"test\"\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+  private static void verifyMultiRoundAuthentication(String firstChallenge, String secondChallenge,
+      String authorization) throws Exception {
+    try (MockWebServer server = server(true)) {
+      server.enqueue(new MockResponse().setResponseCode(407).addHeader("Proxy-Authenticate", firstChallenge));
+      server.enqueue(new MockResponse().setResponseCode(407).addHeader("Proxy-Authenticate", secondChallenge));
+      enqueueTunnel(server);
+      server.enqueue(entity("order"));
+      Object tag = new Object();
+      RazorpayClient client = newBasicClient().setProxy(proxy(server), (route, response) -> {
+        if (response.request().header("Proxy-Authorization") != null) {
+          assertEquals(tag, response.request().tag());
         }
-        readRequest(headers, "HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
-        return headers.toString();
+        return response.request().newBuilder().tag(tag)
+            .header("Proxy-Authorization", authorization)
+            .build();
       });
-    }
 
-    private void readRequest(StringBuilder headers, String response) throws Exception {
-        try (Socket socket = server.accept()) {
-          socket.setSoTimeout(5000);
-          BufferedReader reader = new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.US_ASCII));
-          String line;
-          while ((line = reader.readLine()) != null && !line.isEmpty()) headers.append(line).append('\n');
-          OutputStream output = socket.getOutputStream();
-          output.write(response.getBytes(StandardCharsets.US_ASCII));
-          output.flush();
-        }
-    }
+      client.orders.fetch("order_test");
 
-    Proxy proxy() {
-      return new Proxy(Proxy.Type.HTTP, new InetSocketAddress("127.0.0.1", server.getLocalPort()));
+      RecordedRequest initial = take(server);
+      assertConnect(initial);
+      assertNull(initial.getHeader("Proxy-Authorization"));
+      for (int round = 0; round < 2; round++) {
+        RecordedRequest retry = take(server);
+        assertConnect(retry);
+        assertEquals(Collections.singletonList(authorization), retry.getHeaders().values("Proxy-Authorization"));
+      }
+      RecordedRequest destination = take(server);
+      assertEquals("GET", destination.getMethod());
+      assertNotNull(destination.getTlsVersion());
+      assertNull(destination.getHeader("Proxy-Authorization"));
     }
+  }
 
-    String received() throws Exception {
-      return request.get(7, TimeUnit.SECONDS);
-    }
+  private static Authenticator challengeAuthenticator(String user, String password) {
+    return (route, response) -> {
+      if (!CHALLENGE.equals(response.header("Proxy-Authenticate"))) {
+        return null;
+      }
+      return response.request().newBuilder()
+          .header("Proxy-Authorization", Credentials.basic(user, password))
+          .build();
+    };
+  }
 
-    @Override public void close() throws Exception {
-      server.close();
-      worker.shutdownNow();
+  private static ProxySelector selector(Proxy proxy) {
+    return new ProxySelector() {
+      @Override public List<Proxy> select(URI uri) {
+        return Collections.singletonList(proxy);
+      }
+
+      @Override public void connectFailed(URI uri, SocketAddress address, IOException error) {
+      }
+    };
+  }
+
+  private static RazorpayClient newBasicClient() throws RazorpayException {
+    return new RazorpayClient(syntheticValue(), syntheticValue());
+  }
+
+  private static String syntheticValue() {
+    return UUID.randomUUID().toString();
+  }
+
+  private static MockWebServer server(boolean tunnel) throws IOException {
+    MockWebServer server = new MockWebServer();
+    if (tunnel) {
+      server.useHttps(tls.socketFactory, true);
     }
+    server.start(InetAddress.getByName("127.0.0.1"), 0);
+    return server;
+  }
+
+  private static Proxy proxy(MockWebServer server) {
+    return new Proxy(Proxy.Type.HTTP, new InetSocketAddress("127.0.0.1", server.getPort()));
+  }
+
+  private static void enqueueTunnel(MockWebServer server) {
+    server.enqueue(new MockResponse().setSocketPolicy(SocketPolicy.UPGRADE_TO_SSL_AT_END));
+  }
+
+  private static MockResponse challenge() {
+    return new MockResponse().setResponseCode(407).addHeader("Proxy-Authenticate", CHALLENGE);
+  }
+
+  private static MockResponse entity(String name) {
+    return new MockResponse().setBody(new JSONObject().put("entity", name).toString());
+  }
+
+  private static MockResponse collection() {
+    return new MockResponse().setBody("{\"entity\":\"collection\",\"items\":[]}");
+  }
+
+  private static RecordedRequest take(MockWebServer server) throws InterruptedException {
+    RecordedRequest request = server.takeRequest(3, TimeUnit.SECONDS);
+    assertNotNull("Expected a request at the loopback server", request);
+    return request;
+  }
+
+  private static void assertConnect(RecordedRequest request) {
+    assertEquals(CONNECT, request.getRequestLine());
+    assertNull(request.getHeader("Authorization"));
+  }
+
+  private static void assertTunnelAndOrder(MockWebServer server, String order) throws Exception {
+    assertConnect(take(server));
+    RecordedRequest destination = take(server);
+    assertEquals("GET", destination.getMethod());
+    assertEquals("/v1/orders/" + order, destination.getPath());
+    assertNotNull(destination.getTlsVersion());
+  }
+
+  private static void assertDestination(MockWebServer server, String method, String path, String authorization)
+      throws InterruptedException {
+    RecordedRequest destination = take(server);
+    assertEquals(method, destination.getMethod());
+    assertEquals(path, destination.getPath());
+    assertNotNull(destination.getTlsVersion());
+    assertEquals(Collections.singletonList(authorization), destination.getHeaders().values("Authorization"));
+    assertNull(destination.getHeader("Proxy-Authorization"));
   }
 }

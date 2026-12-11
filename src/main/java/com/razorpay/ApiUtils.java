@@ -3,12 +3,14 @@ package com.razorpay;
 import java.io.File;
 import java.io.IOException;
 import java.net.Proxy;
+import java.net.ProxySelector;
 import java.security.KeyStore;
 import java.security.KeyStoreException;
 import java.security.NoSuchAlgorithmException;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 import java.util.concurrent.TimeUnit;
@@ -67,7 +69,46 @@ class ApiUtils {
   }
 
   static OkHttpClient createProxyClient(Proxy proxy, Authenticator proxyAuthenticator) {
-    return client.newBuilder().proxy(proxy).proxyAuthenticator(proxyAuthenticator).build();
+    OkHttpClient.Builder builder = client.newBuilder().proxy(proxy)
+        .proxyAuthenticator((route, response) -> {
+          Request request = response.request();
+          if (route == null || !route.requiresTunnel()) {
+            return proxyAuthenticator.authenticate(route, response);
+          }
+          List<String> challenges = response.headers("Proxy-Authenticate");
+          Object tag = request.tag();
+          ProxyChallenge previous = tag instanceof ProxyChallenge ? (ProxyChallenge) tag : null;
+          if (previous != null) {
+            request = request.newBuilder().tag(previous.originalTag).build();
+            response = response.newBuilder().request(request).build();
+          }
+          Request retry = proxyAuthenticator.authenticate(route, response);
+          String authorization = retry == null ? null : retry.header("Proxy-Authorization");
+          if (authorization == null || !authorization.regionMatches(true, 0, "Basic ", 0, 6)) {
+            return retry;
+          }
+          // A changed challenge or request may be a valid next step, even with the same credentials.
+          if (previous != null && previous.headers.equals(challenges)
+              && request.headers().equals(retry.headers())) {
+            return null;
+          }
+          Object originalTag = retry.tag() == retry ? null : retry.tag();
+          return retry.newBuilder().tag(new ProxyChallenge(challenges, originalTag)).build();
+        });
+    if (proxy == null) {
+      builder.proxySelector(ProxySelector.getDefault());
+    }
+    return builder.build();
+  }
+
+  private static final class ProxyChallenge {
+    private final List<String> headers;
+    private final Object originalTag;
+
+    private ProxyChallenge(List<String> headers, Object originalTag) {
+      this.headers = headers;
+      this.originalTag = originalTag;
+    }
   }
 
   private enum Method {
