@@ -64,6 +64,41 @@ Map<String, String> headers = new HashMap<String, String>();
 razorpayClient.addHeaders(headers);
 ```
 
+### Using a proxy
+
+Configure the proxy before making requests. The setting applies to this `RazorpayClient` and its resources; other client instances are not changed.
+
+```java
+import java.net.InetSocketAddress;
+import java.net.Proxy;
+
+RazorpayClient client = new RazorpayClient(
+    System.getenv("RAZORPAY_KEY_ID"), System.getenv("RAZORPAY_KEY_SECRET"));
+Proxy proxy = new Proxy(Proxy.Type.HTTP, new InetSocketAddress("proxy.example.com", 8080));
+client.setProxy(proxy);
+```
+
+Use `Proxy.NO_PROXY` to connect directly, or pass `null` to use the JVM's default proxy selector. For a proxy that requires authentication, pass an OkHttp proxy authenticator:
+
+```java
+import okhttp3.Authenticator;
+import okhttp3.Credentials;
+
+String proxyUser = System.getenv("RAZORPAY_PROXY_USER");
+String proxyPassword = System.getenv("RAZORPAY_PROXY_PASSWORD");
+if (proxyUser == null || proxyPassword == null) {
+  throw new IllegalStateException("Set RAZORPAY_PROXY_USER and RAZORPAY_PROXY_PASSWORD");
+}
+
+Authenticator proxyAuth = (route, response) -> {
+  if (response.request().header("Proxy-Authorization") != null) return null;
+  return response.request().newBuilder()
+      .header("Proxy-Authorization", Credentials.basic(proxyUser, proxyPassword))
+      .build();
+};
+client.setProxy(proxy, proxyAuth);
+```
+
 ## Error Handling
 
 SDK calls throw `RazorpayException` on API errors. In addition to the message, you can access structured error data returned by the API:
