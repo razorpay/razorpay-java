@@ -8,6 +8,7 @@ import java.security.NoSuchAlgorithmException;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Iterator;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Properties;
 import java.util.concurrent.TimeUnit;
@@ -236,13 +237,22 @@ class ApiUtils {
     return trustManager;
   }
 
-  private static String getMediaType(String fileName){
+  static String getMediaType(String fileName) {
     int extensionIndex = fileName.lastIndexOf('.');
-    String extenionName = fileName.substring(extensionIndex + 1);
-    if(extenionName == "jpg" | extenionName == "jpeg" | extenionName == "png" | extenionName == "jfif"){
-      return "image/jpg";
+    String extension = extensionIndex >= 0
+        ? fileName.substring(extensionIndex + 1).toLowerCase(Locale.ROOT)
+        : "";
+
+    switch (extension) {
+      case "jpg":
+      case "jpeg":
+      case "jfif":
+        return "image/jpeg";
+      case "png":
+        return "image/png";
+      default:
+        return "application/pdf";
     }
-      return "image/pdf";
   }
 
   private static RequestBody fileRequestBody(JSONObject requestObject){
