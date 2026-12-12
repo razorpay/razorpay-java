@@ -255,7 +255,7 @@ class ApiUtils {
     }
   }
 
-  private static RequestBody fileRequestBody(JSONObject requestObject){
+  static RequestBody fileRequestBody(JSONObject requestObject){
     File fileToUpload = new File((String) requestObject.get("file"));
     String fileName = fileToUpload.getName();
 
@@ -267,9 +267,14 @@ class ApiUtils {
 
     Iterator<?> iterator = requestObject.keys();
     while (iterator.hasNext()) {
-      Object key = iterator.next();
-      Object value = requestObject.get(key.toString());
-      multipartBodyBuilder.addFormDataPart((String) key, (String) value);
+      String key = (String) iterator.next();
+      // "file" is the binary part added above; adding it again would send the
+      // local file path as a second, text-only "file" field.
+      if ("file".equals(key)) {
+        continue;
+      }
+      Object value = requestObject.get(key);
+      multipartBodyBuilder.addFormDataPart(key, (String) value);
     }
 
     MultipartBody requestBody = multipartBodyBuilder.build();
