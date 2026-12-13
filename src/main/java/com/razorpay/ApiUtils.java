@@ -8,6 +8,7 @@ import java.security.NoSuchAlgorithmException;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Iterator;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Properties;
 import java.util.concurrent.TimeUnit;
@@ -236,16 +237,25 @@ class ApiUtils {
     return trustManager;
   }
 
-  private static String getMediaType(String fileName){
+  static String getMediaType(String fileName) {
     int extensionIndex = fileName.lastIndexOf('.');
-    String extenionName = fileName.substring(extensionIndex + 1);
-    if(extenionName == "jpg" | extenionName == "jpeg" | extenionName == "png" | extenionName == "jfif"){
-      return "image/jpg";
+    String extension = extensionIndex >= 0
+        ? fileName.substring(extensionIndex + 1).toLowerCase(Locale.ROOT)
+        : "";
+
+    switch (extension) {
+      case "jpg":
+      case "jpeg":
+      case "jfif":
+        return "image/jpeg";
+      case "png":
+        return "image/png";
+      default:
+        return "application/pdf";
     }
-      return "image/pdf";
   }
 
-  private static RequestBody fileRequestBody(JSONObject requestObject){
+  static RequestBody fileRequestBody(JSONObject requestObject){
     File fileToUpload = new File((String) requestObject.get("file"));
     String fileName = fileToUpload.getName();
 
@@ -257,9 +267,14 @@ class ApiUtils {
 
     Iterator<?> iterator = requestObject.keys();
     while (iterator.hasNext()) {
-      Object key = iterator.next();
-      Object value = requestObject.get(key.toString());
-      multipartBodyBuilder.addFormDataPart((String) key, (String) value);
+      String key = (String) iterator.next();
+      // "file" is the binary part added above; adding it again would send the
+      // local file path as a second, text-only "file" field.
+      if ("file".equals(key)) {
+        continue;
+      }
+      Object value = requestObject.get(key);
+      multipartBodyBuilder.addFormDataPart(key, (String) value);
     }
 
     MultipartBody requestBody = multipartBodyBuilder.build();
