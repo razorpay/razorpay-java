@@ -3,11 +3,16 @@ package com.razorpay;
 import org.json.JSONObject;
 
 import java.util.List;
+import java.util.Map;
 
 public class StakeholderClient extends ApiClient {
 
     StakeholderClient(String auth) {
         super(auth);
+    }
+
+    StakeholderClient(String auth, Map<String, String> headers) {
+        super(auth, headers);
     }
 
     public Stakeholder create(String id, JSONObject request) throws RazorpayException {

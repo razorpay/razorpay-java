@@ -2,11 +2,11 @@ package com.razorpay;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
 import java.security.KeyStore;
 import java.security.KeyStoreException;
 import java.security.NoSuchAlgorithmException;
 import java.util.Arrays;
-import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
 import java.util.Properties;
@@ -29,8 +29,9 @@ import okhttp3.MediaType;
 
 class ApiUtils {
 
+  private static final String PROPERTIES_FILE = "/project.properties";
+
   private static OkHttpClient client;
-  private static Map<String, String> headers = new HashMap<String, String>();
 
   private static String version = null;
 
@@ -55,10 +56,19 @@ class ApiUtils {
       }
     }
 
-    Properties properties = new Properties();
-    try {
-      properties.load(ApiUtils.class.getResourceAsStream("/project.properties"));
-      version = (String) properties.get("version");
+    if (version == null) {
+      version = loadSdkVersion();
+    }
+  }
+
+  private static String loadSdkVersion() throws RazorpayException {
+    try (InputStream stream = ApiUtils.class.getResourceAsStream(PROPERTIES_FILE)) {
+      if (stream == null) {
+        throw new RazorpayException("Unable to load " + PROPERTIES_FILE);
+      }
+      Properties properties = new Properties();
+      properties.load(stream);
+      return properties.getProperty("version");
     } catch (IOException e) {
       throw new RazorpayException(e.getMessage());
     }
@@ -68,13 +78,13 @@ class ApiUtils {
     GET, POST, PUT, PATCH, DELETE
   }
 
-  static Response postRequest(String version, String path, JSONObject requestObject, String auth)
-          throws RazorpayException {
-    return postRequest(version, path, requestObject, auth, Constants.API);
+  static Response postRequest(String version, String path, JSONObject requestObject, String auth,
+      Map<String, String> headers) throws RazorpayException {
+    return postRequest(version, path, requestObject, auth, Constants.API, headers);
   }
 
-  static Response postRequest(String version, String path, JSONObject requestObject, String auth, String host)
-      throws RazorpayException {
+  static Response postRequest(String version, String path, JSONObject requestObject, String auth, String host,
+      Map<String, String> headers) throws RazorpayException {
 
     HttpUrl.Builder builder = getBuilder(version, path, host);
 
@@ -88,17 +98,17 @@ class ApiUtils {
     }
 
     Request request =
-        createRequest(Method.POST.name(), builder.build().toString(), requestBody, auth);
+        createRequest(Method.POST.name(), builder.build().toString(), requestBody, auth, headers);
     return processRequest(request);
   }
 
-  static Response putRequest(String version, String path, JSONObject requestObject, String auth)
-          throws RazorpayException {
-    return putRequest(version, path, requestObject, auth, Constants.API);
+  static Response putRequest(String version, String path, JSONObject requestObject, String auth,
+      Map<String, String> headers) throws RazorpayException {
+    return putRequest(version, path, requestObject, auth, Constants.API, headers);
   }
 
-  static Response putRequest(String version, String path, JSONObject requestObject, String auth, String host)
-      throws RazorpayException {
+  static Response putRequest(String version, String path, JSONObject requestObject, String auth, String host,
+      Map<String, String> headers) throws RazorpayException {
 
     HttpUrl.Builder builder = getBuilder(version, path, host);
 
@@ -106,17 +116,17 @@ class ApiUtils {
     RequestBody requestBody = RequestBody.create(Constants.MEDIA_TYPE_JSON, requestContent);
 
     Request request =
-        createRequest(Method.PUT.name(), builder.build().toString(), requestBody, auth);
+        createRequest(Method.PUT.name(), builder.build().toString(), requestBody, auth, headers);
     return processRequest(request);
   }
 
-  static Response patchRequest(String version, String path, JSONObject requestObject, String auth)
-          throws RazorpayException {
-    return patchRequest(version, path, requestObject, auth, Constants.API);
+  static Response patchRequest(String version, String path, JSONObject requestObject, String auth,
+      Map<String, String> headers) throws RazorpayException {
+    return patchRequest(version, path, requestObject, auth, Constants.API, headers);
   }
 
-  static Response patchRequest(String version, String path, JSONObject requestObject, String auth, String host)
-      throws RazorpayException {
+  static Response patchRequest(String version, String path, JSONObject requestObject, String auth, String host,
+      Map<String, String> headers) throws RazorpayException {
 
     HttpUrl.Builder builder = getBuilder(version, path, host);
 
@@ -124,36 +134,36 @@ class ApiUtils {
     RequestBody requestBody = RequestBody.create(Constants.MEDIA_TYPE_JSON, requestContent);
 
     Request request =
-        createRequest(Method.PATCH.name(), builder.build().toString(), requestBody, auth);
+        createRequest(Method.PATCH.name(), builder.build().toString(), requestBody, auth, headers);
     return processRequest(request);
   }
 
-  static Response getRequest(String version, String path, JSONObject requestObject, String auth)
-          throws RazorpayException {
-    return getRequest(version, path, requestObject, auth, Constants.API);
+  static Response getRequest(String version, String path, JSONObject requestObject, String auth,
+      Map<String, String> headers) throws RazorpayException {
+    return getRequest(version, path, requestObject, auth, Constants.API, headers);
   }
 
-  static Response getRequest(String version, String path, JSONObject requestObject, String auth, String host)
-      throws RazorpayException {
+  static Response getRequest(String version, String path, JSONObject requestObject, String auth, String host,
+      Map<String, String> headers) throws RazorpayException {
 
     HttpUrl.Builder builder = getBuilder(version, path, host);
     addQueryParams(builder, requestObject);
-    Request request = createRequest(Method.GET.name(), builder.build().toString(), null, auth);
+    Request request = createRequest(Method.GET.name(), builder.build().toString(), null, auth, headers);
     return processRequest(request);
   }
 
-  static Response deleteRequest(String version, String path, JSONObject requestObject, String auth)
-          throws RazorpayException {
-    return deleteRequest(version, path, requestObject, auth, Constants.API);
+  static Response deleteRequest(String version, String path, JSONObject requestObject, String auth,
+      Map<String, String> headers) throws RazorpayException {
+    return deleteRequest(version, path, requestObject, auth, Constants.API, headers);
   }
 
-  static Response deleteRequest(String version, String path, JSONObject requestObject, String auth, String host)
-      throws RazorpayException {
+  static Response deleteRequest(String version, String path, JSONObject requestObject, String auth, String host,
+      Map<String, String> headers) throws RazorpayException {
 
     HttpUrl.Builder builder = getBuilder(version, path, host);
     addQueryParams(builder, requestObject);
 
-    Request request = createRequest(Method.DELETE.name(), builder.build().toString(), null, auth);
+    Request request = createRequest(Method.DELETE.name(), builder.build().toString(), null, auth, headers);
     return processRequest(request);
   }
 
@@ -184,7 +194,7 @@ class ApiUtils {
   }
 
   private static Request createRequest(String method, String url, RequestBody requestBody,
-      String auth) {
+      String auth, Map<String, String> headers) {
     Request.Builder builder =
         new Request.Builder().url(url);
 
@@ -195,8 +205,10 @@ class ApiUtils {
     builder.addHeader(Constants.USER_AGENT,
         "Razorpay/v1 JAVASDK/" + version + " Java/" + System.getProperty("java.version"));
 
-    for (Map.Entry<String, String> header : headers.entrySet()) {
-      builder.addHeader(header.getKey(), header.getValue());
+    if (headers != null) {
+      for (Map.Entry<String, String> header : headers.entrySet()) {
+        builder.addHeader(header.getKey(), header.getValue());
+      }
     }
 
     return builder.method(method, requestBody).build();
@@ -221,10 +233,6 @@ class ApiUtils {
     }
   }
 
-  static void addHeaders(Map<String, String> header) {
-    headers.putAll(header);
-  }
-  
   private static X509TrustManager createDefaultTrustManager() throws NoSuchAlgorithmException, KeyStoreException {
     TrustManagerFactory trustManagerFactory = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
     trustManagerFactory.init((KeyStore) null);

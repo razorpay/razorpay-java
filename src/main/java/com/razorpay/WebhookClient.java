@@ -3,11 +3,16 @@ package com.razorpay;
 import org.json.JSONObject;
 
 import java.util.List;
+import java.util.Map;
 
 public class WebhookClient extends ApiClient {
 
     WebhookClient(String auth) {
         super(auth);
+    }
+
+    WebhookClient(String auth, Map<String, String> headers) {
+        super(auth, headers);
     }
 
     public Webhook create(String id, JSONObject request) throws RazorpayException {

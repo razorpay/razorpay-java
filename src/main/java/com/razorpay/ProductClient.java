@@ -3,11 +3,16 @@ package com.razorpay;
 import org.json.JSONObject;
 
 import java.util.List;
+import java.util.Map;
 
 public class ProductClient extends ApiClient {
 
     ProductClient(String auth) {
         super(auth);
+    }
+
+    ProductClient(String auth, Map<String, String> headers) {
+        super(auth, headers);
     }
 
     public Account requestProductConfiguration(String id, JSONObject request) throws RazorpayException {

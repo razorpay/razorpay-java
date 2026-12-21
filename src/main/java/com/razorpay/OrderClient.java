@@ -1,6 +1,7 @@
 package com.razorpay;
 
 import java.util.List;
+import java.util.Map;
 
 import org.json.JSONObject;
 
@@ -8,6 +9,10 @@ public class OrderClient extends ApiClient {
 
   OrderClient(String auth) {
     super(auth);
+  }
+
+  OrderClient(String auth, Map<String, String> headers) {
+    super(auth, headers);
   }
 
   public Order create(JSONObject request) throws RazorpayException {

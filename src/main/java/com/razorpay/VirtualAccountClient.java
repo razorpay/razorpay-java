@@ -1,6 +1,7 @@
 package com.razorpay;
 
 import java.util.List;
+import java.util.Map;
 
 import org.json.JSONObject;
 
@@ -8,6 +9,10 @@ public class VirtualAccountClient extends ApiClient {
 
   VirtualAccountClient(String auth) {
     super(auth);
+  }
+
+  VirtualAccountClient(String auth, Map<String, String> headers) {
+    super(auth, headers);
   }
 
   public VirtualAccount create(JSONObject request) throws RazorpayException {

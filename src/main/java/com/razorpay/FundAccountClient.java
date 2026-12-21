@@ -3,11 +3,16 @@ package com.razorpay;
 import org.json.JSONObject;
 
 import java.util.List;
+import java.util.Map;
 
 public class FundAccountClient extends ApiClient{
 
 	FundAccountClient(String auth) {
 		super(auth);
+	}
+
+	FundAccountClient(String auth, Map<String, String> headers) {
+		super(auth, headers);
 	}
 
 	public FundAccount create(JSONObject request) throws RazorpayException {

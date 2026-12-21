@@ -1,6 +1,8 @@
 package com.razorpay;
 
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 
 import org.json.JSONObject;
 
@@ -11,8 +13,12 @@ public class PaymentClient extends ApiClient {
   private RefundClient refundClient;
 
   PaymentClient(String auth) {
-    super(auth);
-    refundClient = new RefundClient(auth);
+    this(auth, Collections.<String, String>emptyMap());
+  }
+
+  PaymentClient(String auth, Map<String, String> headers) {
+    super(auth, headers);
+    refundClient = new RefundClient(auth, headers);
   }
 
   public Payment fetch(String id) throws RazorpayException {
@@ -65,7 +71,8 @@ public class PaymentClient extends ApiClient {
 
   public List<Transfer> transfer(String id, JSONObject request) throws RazorpayException {
     Response response =
-        ApiUtils.postRequest(Constants.VERSION, String.format(Constants.PAYMENT_TRANSFER_CREATE, id), request, auth);
+        ApiUtils.postRequest(Constants.VERSION, String.format(Constants.PAYMENT_TRANSFER_CREATE, id), request, auth,
+            headers);
     return processCollectionResponse(response);
   }
 

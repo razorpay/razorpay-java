@@ -1,6 +1,7 @@
 package com.razorpay;
 
 import java.util.List;
+import java.util.Map;
 
 import org.json.JSONObject;
 
@@ -8,6 +9,10 @@ public class TransferClient extends ApiClient {
 
   TransferClient(String auth) {
     super(auth);
+  }
+
+  TransferClient(String auth, Map<String, String> headers) {
+    super(auth, headers);
   }
 
   public Transfer create(JSONObject request) throws RazorpayException {

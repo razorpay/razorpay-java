@@ -1,6 +1,7 @@
 package com.razorpay;
 
 import java.util.List;
+import java.util.Map;
 
 import org.json.JSONObject;
 
@@ -8,6 +9,10 @@ public class RefundClient extends ApiClient {
 
   RefundClient(String auth) {
     super(auth);
+  }
+
+  RefundClient(String auth, Map<String, String> headers) {
+    super(auth, headers);
   }
 
   public Refund create(JSONObject request) throws RazorpayException {
