@@ -10,7 +10,9 @@ import org.mockito.Mockito;
 import java.lang.management.ManagementFactory;
 import java.lang.management.OperatingSystemMXBean;
 import java.lang.reflect.Field;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -103,7 +105,7 @@ public class RazorpayClientHeadersTest extends BaseTest {
 
         List<Request> requests = captureRequests(2);
         assertNull(requests.get(0).header(ACCOUNT_HEADER));
-        assertEquals("Basic a2V5OnNlY3JldA==", requests.get(0).header(Constants.AUTH_HEADER_KEY));
+        assertEquals(basicAuthHeader("key", "secret"), requests.get(0).header(Constants.AUTH_HEADER_KEY));
         assertEquals("acc_C", requests.get(1).header(ACCOUNT_HEADER));
         assertEquals("Bearer access_token", requests.get(1).header(Constants.AUTH_HEADER_KEY));
     }
@@ -356,6 +358,11 @@ public class RazorpayClientHeadersTest extends BaseTest {
 
         assertTrue("found only " + subClients.size() + " sub-clients", subClients.size() > 20);
         return subClients;
+    }
+
+    /** Expected Basic auth header for test credentials, built independently of OkHttp. */
+    private static String basicAuthHeader(String key, String secret) {
+        return "Basic " + Base64.getEncoder().encodeToString((key + ":" + secret).getBytes(StandardCharsets.UTF_8));
     }
 
     private void mockOrderResponse() throws Exception {
