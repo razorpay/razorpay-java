@@ -12,7 +12,7 @@ import static org.junit.Assert.*;
 public class QrCodeClientTest extends BaseTest{
 
     @InjectMocks
-    protected QrCodeClient qrCodeClient = new QrCodeClient(TEST_SECRET_KEY);
+    protected QrCodeClient qrCodeClient = new QrCodeClient(TEST_SECRET_KEY, NO_HEADERS);
 
 
     private static final String QRCODE_ID = "qr_HMsVL8HOpbMcjU";

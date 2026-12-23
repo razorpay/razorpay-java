@@ -1,6 +1,7 @@
 package com.razorpay;
 
 import java.util.List;
+import java.util.Map;
 
 import org.json.JSONObject;
 
@@ -8,8 +9,8 @@ import okhttp3.Response;
 
 public class QrCodeClient extends ApiClient {
 
-    QrCodeClient(String auth) {
-        super(auth);
+    QrCodeClient(String auth, Map<String, String> headers) {
+        super(auth, headers);
     }
 
     public QrCode create(JSONObject request) throws RazorpayException {

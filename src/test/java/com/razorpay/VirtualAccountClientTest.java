@@ -17,7 +17,7 @@ import static org.junit.Assert.*;
 public class VirtualAccountClientTest extends BaseTest{
 
     @InjectMocks
-    protected VirtualAccountClient virtualAccountClient = new VirtualAccountClient(TEST_SECRET_KEY);
+    protected VirtualAccountClient virtualAccountClient = new VirtualAccountClient(TEST_SECRET_KEY, NO_HEADERS);
 
     private static final String VIRTUAL_ACCOUNT_ID = "va_DlGmm7jInLudH9";
     private static final String CUSTOMER_ID = "cust_DzbSeP2RJD1ZHg";

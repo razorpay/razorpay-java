@@ -12,7 +12,7 @@ import static org.junit.Assert.*;
 
 public class WebhookClientTest extends BaseTest{
     @InjectMocks
-    protected WebhookClient webhookClient= new WebhookClient(TEST_SECRET_KEY);
+    protected WebhookClient webhookClient= new WebhookClient(TEST_SECRET_KEY, NO_HEADERS);
 
     private static final String ACCOUNT_ID = "acc_GRWKk7qQsLnDjX";
 

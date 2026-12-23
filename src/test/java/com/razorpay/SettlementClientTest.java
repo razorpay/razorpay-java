@@ -12,7 +12,7 @@ import static org.junit.Assert.*;
 public class SettlementClientTest extends BaseTest{
 
     @InjectMocks
-    protected SettlementClient settlementClient = new SettlementClient(TEST_SECRET_KEY);
+    protected SettlementClient settlementClient = new SettlementClient(TEST_SECRET_KEY, NO_HEADERS);
 
     private static final String SETTLEMENT_ID = "setl_DGlQ1Rj8os78Ec";
 

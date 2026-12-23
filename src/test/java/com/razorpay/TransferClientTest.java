@@ -12,7 +12,7 @@ import static org.junit.Assert.*;
 public class TransferClientTest extends BaseTest{
 
     @InjectMocks
-    protected TransferClient transferClient = new TransferClient(TEST_SECRET_KEY);
+    protected TransferClient transferClient = new TransferClient(TEST_SECRET_KEY, NO_HEADERS);
 
     private static final String TRANSFER_ID = "trf_E9uhYLFLLZ2pks";
 

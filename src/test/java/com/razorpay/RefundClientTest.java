@@ -12,7 +12,7 @@ import static org.junit.Assert.*;
 public class RefundClientTest extends BaseTest{
 
     @InjectMocks
-    protected RefundClient refundClient = new RefundClient(TEST_SECRET_KEY);
+    protected RefundClient refundClient = new RefundClient(TEST_SECRET_KEY, NO_HEADERS);
 
     private static final String REFUND_ID = "rfnd_FP8QHiV938haTz";
 

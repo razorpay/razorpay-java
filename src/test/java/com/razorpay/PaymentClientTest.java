@@ -12,7 +12,7 @@ import static org.junit.Assert.*;
 public class PaymentClientTest extends BaseTest{
 
     @InjectMocks
-    protected PaymentClient paymentClient = new PaymentClient(TEST_SECRET_KEY);
+    protected PaymentClient paymentClient = new PaymentClient(TEST_SECRET_KEY, NO_HEADERS);
 
     private static final String PAYMENT_ID = "pay_IDRP0tbirMSsbn";
 
@@ -478,7 +478,7 @@ public class PaymentClientTest extends BaseTest{
                 "\"entity\":\"payment\"," +
                 "\"type\":\"respawn\"," +
                 "\"request\":" +
-                "{\"url\":\"https://api.razorpay.com/v1/payments?key_id=rzp_test_pNL6H0AmbBEyjD\"," +
+                "{\"url\":\"https://api.razorpay.com/v1/payments?key_id=rzp_test_placeholder\"," +
                 "\"method\":\"POST\"," +
                 "\"content\":" +
                 "{\"amount\":\"100\"," +
@@ -572,11 +572,11 @@ public class PaymentClientTest extends BaseTest{
                 "  \"next\": [\n" +
                 "    {\n" +
                 "      \"action\": \"otp_submit\",\n" +
-                "      \"url\": \"https://api.razorpay.com/v1/payments/pay_JWaNvYmrx75sXo/otp_submit/4f59d1f402f17f4cd9f9561ec9916573d63e48e6?key_id=rzp_test_z98FBYYhU5lDjb\"\n" +
+                "      \"url\": \"https://api.razorpay.com/v1/payments/pay_JWaNvYmrx75sXo/otp_submit/4f59d1f402f17f4cd9f9561ec9916573d63e48e6?key_id=rzp_test_placeholder\"\n" +
                 "    },\n" +
                 "    {\n" +
                 "      \"action\": \"otp_resend\",\n" +
-                "      \"url\": \"https://api.razorpay.com/v1/payments/pay_JWaNvYmrx75sXo/otp_resend/json?key_id=rzp_test_z98FBYYhU5lDjb\"\n" +
+                "      \"url\": \"https://api.razorpay.com/v1/payments/pay_JWaNvYmrx75sXo/otp_resend/json?key_id=rzp_test_placeholder\"\n" +
                 "    }\n" +
                 "  ],\n" +
                 "  \"metadata\": {\n" +

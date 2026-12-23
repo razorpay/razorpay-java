@@ -1,13 +1,14 @@
 package com.razorpay;
 
 import java.util.List;
+import java.util.Map;
 
 import org.json.JSONObject;
 
 public class AddonClient extends ApiClient {
 
-  AddonClient(String auth) {
-    super(auth);
+  AddonClient(String auth, Map<String, String> headers) {
+    super(auth, headers);
   }
 
   // To create an Addon, use the createAddon method of SubscriptionClient
