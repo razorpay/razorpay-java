@@ -23,7 +23,7 @@ Add this dependency to your project's POM:
 <dependency>
  <groupId>com.razorpay</groupId>
  <artifactId>razorpay-java</artifactId>
- <version>1.4.10</version>
+ <version>1.4.11</version>
 </dependency>
 ```
 
@@ -45,7 +45,7 @@ Instantiate `RazorpayClient` with `key_id` & `key_secret`. You can obtain the ke
 // Initialize client
 RazorpayClient instance = new RazorpayClient("key_id", "key_secret");
 ```
-* Add custom headers to request (optional)
+* Add custom headers to request (optional). Headers apply only to this client instance.
 ```java
 Map<String, String> headers = new HashMap<String, String>();
 razorpayClient.addHeaders(headers);
@@ -58,7 +58,7 @@ Instantiate `RazorpayClient` with `access_token`. The `access_token` can be obta
 // Initialize client
 RazorpayClient instance = new RazorpayClient("access_token");
 ```
-* Add custom headers to request (optional)
+* Add custom headers to request (optional). Headers apply only to this client instance.
 ```java
 Map<String, String> headers = new HashMap<String, String>();
 razorpayClient.addHeaders(headers);

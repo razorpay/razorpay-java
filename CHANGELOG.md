@@ -1,5 +1,12 @@
 # Changelog
 
+## Version 1.4.11 - 2026-12-23
+* fix: scope custom headers to each `RazorpayClient` instance
+  * Headers added with `addHeaders()` were shared by every client in the JVM, so a header such as `X-Razorpay-Account` could be sent by other clients. They now apply only to the client they were added to.
+  * Header names are matched ignoring case; adding a header again in another case replaces it.
+  * `addHeaders()` now rejects invalid headers immediately and leaves the client unchanged.
+* fix: stop leaking a file handle each time a client is created
+
 ## Version 1.4.10 - 2026-07-29
 * feat: expose structured API error data in `RazorpayException`
   * `ApiClient` now parses the API error body and attaches it to the exception, so callers no longer need to parse the response themselves
