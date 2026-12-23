@@ -7,10 +7,6 @@ import org.json.JSONObject;
 
 public class DisputeClient extends ApiClient {
 
-    DisputeClient(String auth) {
-        super(auth);
-    }
-
     DisputeClient(String auth, Map<String, String> headers) {
         super(auth, headers);
     }

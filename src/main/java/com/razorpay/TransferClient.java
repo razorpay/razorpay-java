@@ -7,10 +7,6 @@ import org.json.JSONObject;
 
 public class TransferClient extends ApiClient {
 
-  TransferClient(String auth) {
-    super(auth);
-  }
-
   TransferClient(String auth, Map<String, String> headers) {
     super(auth, headers);
   }

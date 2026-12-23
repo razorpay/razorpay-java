@@ -7,10 +7,6 @@ import java.util.Map;
 
 public class WebhookClient extends ApiClient {
 
-    WebhookClient(String auth) {
-        super(auth);
-    }
-
     WebhookClient(String auth, Map<String, String> headers) {
         super(auth, headers);
     }

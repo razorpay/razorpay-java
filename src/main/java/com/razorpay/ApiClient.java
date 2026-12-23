@@ -37,14 +37,7 @@ class ApiClient {
 
   private final int STATUS_MULTIPLE_CHOICE = 300;
 
-  ApiClient() {
-    this(null);
-  }
-
-  ApiClient(String auth) {
-    this(auth, Collections.<String, String>emptyMap());
-  }
-
+  // The only constructor, so every client has to be given its headers and cannot fall back to none.
   ApiClient(String auth, Map<String, String> headers) {
     this.auth = auth;
     this.headers = headers;

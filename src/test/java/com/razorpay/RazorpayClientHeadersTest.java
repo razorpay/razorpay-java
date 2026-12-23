@@ -9,9 +9,11 @@ import org.mockito.Mockito;
 
 import java.lang.management.ManagementFactory;
 import java.lang.management.OperatingSystemMXBean;
+import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Base64;
 import java.util.Collections;
 import java.util.HashMap;
@@ -166,6 +168,58 @@ public class RazorpayClientHeadersTest extends BaseTest {
         Request request = captureRequests(1).get(0);
         assertEquals(Collections.singletonList("acc_B"), request.headers(ACCOUNT_HEADER));
         assertEquals(Collections.singletonList("custom"), request.headers("X-Custom"));
+    }
+
+    @Test
+    public void addingAHeaderAgainInAnotherCaseReplacesItsValue() throws Exception {
+        RazorpayClient client = new RazorpayClient("key", "secret");
+        client.addHeaders(Collections.singletonMap(ACCOUNT_HEADER, "acc_A"));
+        client.addHeaders(Collections.singletonMap("x-razorpay-account", "acc_B"));
+        client.addHeaders(Collections.singletonMap("X-RAZORPAY-ACCOUNT", "acc_C"));
+
+        mockOrderResponse();
+        client.orders.create(new JSONObject(ORDER_REQUEST));
+
+        // Request.headers(name) matches names ignoring case, so it would return every spelling sent.
+        assertEquals(Collections.singletonList("acc_C"), captureRequests(1).get(0).headers(ACCOUNT_HEADER));
+        assertEquals(1, client.orders.headers.size());
+    }
+
+    @Test
+    public void theSameNameInDifferentCasesInOneCallIsRejectedWithoutChangingTheClient() throws Exception {
+        RazorpayClient client = new RazorpayClient("key", "secret")
+                .addHeaders(Collections.singletonMap(ACCOUNT_HEADER, "acc_A"));
+        Map<String, String> headers = new LinkedHashMap<>();
+        headers.put("X-Valid", "valid");
+        headers.put("x-razorpay-account", "acc_B");
+        headers.put("X-RAZORPAY-ACCOUNT", "acc_C");
+
+        try {
+            client.addHeaders(headers);
+            fail("expected IllegalArgumentException");
+        } catch (IllegalArgumentException expected) {
+            // expected
+        }
+        assertEquals(Collections.singletonMap(ACCOUNT_HEADER, "acc_A"), client.orders.headers);
+    }
+
+    @Test
+    public void clientsCanOnlyBeConstructedWithHeaders() {
+        List<Class<?>> types = new ArrayList<>();
+        types.add(ApiClient.class);
+        for (Field field : RazorpayClient.class.getFields()) {
+            if (ApiClient.class.isAssignableFrom(field.getType())) {
+                types.add(field.getType());
+            }
+        }
+        assertTrue("found only " + types.size() + " client types", types.size() > 20);
+
+        // A constructor without headers would let a client silently send none of its RazorpayClient's headers.
+        for (Class<?> type : types) {
+            for (Constructor<?> constructor : type.getDeclaredConstructors()) {
+                assertTrue(constructor.toString(), Arrays.asList(constructor.getParameterTypes()).contains(Map.class));
+            }
+        }
     }
 
     @Test

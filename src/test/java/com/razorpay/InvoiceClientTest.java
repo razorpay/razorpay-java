@@ -14,7 +14,7 @@ import static org.junit.Assert.*;
 public class InvoiceClientTest extends BaseTest{
 
     @InjectMocks
-    protected InvoiceClient invoiceClient = new InvoiceClient(TEST_SECRET_KEY);
+    protected InvoiceClient invoiceClient = new InvoiceClient(TEST_SECRET_KEY, NO_HEADERS);
 
     private static final String INVOICE_ID = "inv_DAweOiQ7amIUVd";
 

@@ -7,10 +7,6 @@ import org.json.JSONObject;
 
 public class SubscriptionClient extends ApiClient {
 
-  SubscriptionClient(String auth) {
-    super(auth);
-  }
-
   SubscriptionClient(String auth, Map<String, String> headers) {
     super(auth, headers);
   }

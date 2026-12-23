@@ -6,10 +6,6 @@ import org.json.JSONObject;
 
 public class CardClient extends ApiClient {
 
-  CardClient(String auth) {
-    super(auth);
-  }
-
   CardClient(String auth, Map<String, String> headers) {
     super(auth, headers);
   }

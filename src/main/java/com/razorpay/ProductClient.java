@@ -7,10 +7,6 @@ import java.util.Map;
 
 public class ProductClient extends ApiClient {
 
-    ProductClient(String auth) {
-        super(auth);
-    }
-
     ProductClient(String auth, Map<String, String> headers) {
         super(auth, headers);
     }

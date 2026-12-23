@@ -7,10 +7,6 @@ import org.json.JSONObject;
 
 public class InvoiceClient extends ApiClient {
 
-  InvoiceClient(String auth) {
-    super(auth);
-  }
-
   InvoiceClient(String auth, Map<String, String> headers) {
     super(auth, headers);
   }

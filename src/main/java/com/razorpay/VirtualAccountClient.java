@@ -7,10 +7,6 @@ import org.json.JSONObject;
 
 public class VirtualAccountClient extends ApiClient {
 
-  VirtualAccountClient(String auth) {
-    super(auth);
-  }
-
   VirtualAccountClient(String auth, Map<String, String> headers) {
     super(auth, headers);
   }

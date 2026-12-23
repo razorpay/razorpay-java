@@ -1,8 +1,8 @@
 package com.razorpay;
 
-import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.TreeMap;
+import java.util.concurrent.ConcurrentSkipListMap;
 
 import okhttp3.Credentials;
 import okhttp3.Headers;
@@ -10,7 +10,9 @@ import okhttp3.Headers;
 public class RazorpayClient {
 
   // Custom headers scoped to this client instance only, shared by reference with its sub-clients.
-  private final Map<String, String> headers = new ConcurrentHashMap<String, String>();
+  // Names are compared ignoring case, as in HTTP, so re-adding a header in another case replaces it.
+  private final Map<String, String> headers =
+      new ConcurrentSkipListMap<String, String>(String.CASE_INSENSITIVE_ORDER);
 
   public PaymentClient payments;
   public RefundClient refunds;
@@ -89,20 +91,28 @@ public class RazorpayClient {
    *
    * <p>The headers are validated before any are added, so an invalid map leaves this client unchanged.
    *
-   * @param headers header names and values to add; an existing header with the same name is replaced
+   * @param headers header names and values to add; an existing header with the same name, ignoring
+   *     case, is replaced
    * @return this client
    * @throws NullPointerException if {@code headers}, or any header name or value in it, is null
-   * @throws IllegalArgumentException if a header name is empty or a name or value contains a character
-   *     not allowed in an HTTP header, such as CR or LF
+   * @throws IllegalArgumentException if a header name is empty, a name or value contains a character
+   *     not allowed in an HTTP header, such as CR or LF, or {@code headers} contains the same name more
+   *     than once in different cases
    */
   public RazorpayClient addHeaders(Map<String, String> headers) {
-    Map<String, String> copy = new LinkedHashMap<String, String>(headers);
+    Map<String, String> validated = new TreeMap<String, String>(String.CASE_INSENSITIVE_ORDER);
     // Same checks OkHttp applies when sending, so a bad header fails here instead of on every later request.
     Headers.Builder validator = new Headers.Builder();
-    for (Map.Entry<String, String> header : copy.entrySet()) {
-      validator.add(header.getKey(), header.getValue());
+    for (Map.Entry<String, String> header : headers.entrySet()) {
+      String name = header.getKey();
+      validator.add(name, header.getValue());
+      // Which of two spellings would win depends on the caller's map order, so refuse to guess.
+      if (validated.containsKey(name)) {
+        throw new IllegalArgumentException("Header name given more than once, ignoring case: " + name);
+      }
+      validated.put(name, header.getValue());
     }
-    this.headers.putAll(copy);
+    this.headers.putAll(validated);
     return this;
   }
 }

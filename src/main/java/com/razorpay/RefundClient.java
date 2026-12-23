@@ -7,10 +7,6 @@ import org.json.JSONObject;
 
 public class RefundClient extends ApiClient {
 
-  RefundClient(String auth) {
-    super(auth);
-  }
-
   RefundClient(String auth, Map<String, String> headers) {
     super(auth, headers);
   }

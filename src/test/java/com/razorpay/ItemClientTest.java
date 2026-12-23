@@ -13,7 +13,7 @@ import static org.junit.Assert.*;
 public class ItemClientTest extends BaseTest{
 
     @InjectMocks
-    protected ItemClient itemClient = new ItemClient("test");
+    protected ItemClient itemClient = new ItemClient("test", NO_HEADERS);
 
     public static final String ITEM_ID = "item_IJol6jPh1ummTK";
     

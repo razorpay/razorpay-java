@@ -13,7 +13,7 @@ import static org.junit.Assert.*;
 public class OrderClientTest extends BaseTest{
 
     @InjectMocks
-    protected OrderClient orderClient = new OrderClient(TEST_SECRET_KEY);
+    protected OrderClient orderClient = new OrderClient(TEST_SECRET_KEY, NO_HEADERS);
 
     private static final String ORDER_ID = "order_EKwxwAgItmmXdp";
 

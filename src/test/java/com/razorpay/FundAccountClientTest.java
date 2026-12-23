@@ -12,7 +12,7 @@ import static org.junit.Assert.*;
 public class FundAccountClientTest extends BaseTest{
 
     @InjectMocks
-    protected FundAccountClient fundAccountClient = new FundAccountClient(TEST_SECRET_KEY);
+    protected FundAccountClient fundAccountClient = new FundAccountClient(TEST_SECRET_KEY, NO_HEADERS);
 
     private static final String FUNDACCOUNT_ID = "fa_Aa00000000001";
     

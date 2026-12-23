@@ -7,10 +7,6 @@ import java.util.Map;
 
 public class StakeholderClient extends ApiClient {
 
-    StakeholderClient(String auth) {
-        super(auth);
-    }
-
     StakeholderClient(String auth, Map<String, String> headers) {
         super(auth, headers);
     }

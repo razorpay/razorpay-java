@@ -12,7 +12,7 @@ import static org.junit.Assert.*;
 
 public class TokenClientTest extends BaseTest{
     @InjectMocks
-    protected TokenClient tokenClient = new TokenClient(TEST_SECRET_KEY);
+    protected TokenClient tokenClient = new TokenClient(TEST_SECRET_KEY, NO_HEADERS);
     private static final String TOKEN_ID = "token_4lsdksD31GaZ09x";
 
     private static final String SERVICE_PROVIDER_TOKEN_ID = "spt_4lsdksD31GaZ09";

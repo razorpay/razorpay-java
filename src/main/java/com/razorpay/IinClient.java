@@ -6,10 +6,6 @@ import org.json.JSONObject;
 
 public class IinClient extends ApiClient{
 
-    IinClient(String auth) {
-        super(auth);
-    }
-
     IinClient(String auth, Map<String, String> headers) {
         super(auth, headers);
     }

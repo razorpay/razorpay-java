@@ -7,10 +7,6 @@ import org.json.JSONObject;
 
 public class SettlementClient extends ApiClient {
 
-    SettlementClient(String auth) {
-        super(auth);
-    }
-
     SettlementClient(String auth, Map<String, String> headers) {
         super(auth, headers);
     }

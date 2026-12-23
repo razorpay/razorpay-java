@@ -17,7 +17,7 @@ import static org.mockito.Mockito.when;
 public class RazorpayExceptionTest extends BaseTest {
 
     @InjectMocks
-    protected OrderClient orderClient = new OrderClient(TEST_SECRET_KEY);
+    protected OrderClient orderClient = new OrderClient(TEST_SECRET_KEY, NO_HEADERS);
 
     private static final String ERROR_RESPONSE_JSON = "{" +
             "\"error\":{" +

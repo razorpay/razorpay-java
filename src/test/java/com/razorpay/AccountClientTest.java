@@ -13,7 +13,7 @@ import static org.junit.Assert.*;
 
 public class AccountClientTest extends BaseTest{
     @InjectMocks
-    protected AccountClient accountClient= new AccountClient(TEST_SECRET_KEY);
+    protected AccountClient accountClient= new AccountClient(TEST_SECRET_KEY, NO_HEADERS);
 
     private static final String ACCOUNT_ID = "acc_GRWKk7qQsLnDjX";
 

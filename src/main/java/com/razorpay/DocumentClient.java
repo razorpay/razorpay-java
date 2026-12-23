@@ -6,7 +6,6 @@ import org.json.JSONObject;
 
 public class DocumentClient extends ApiClient {
 
-    DocumentClient(String auth) {super(auth);}
     DocumentClient(String auth, Map<String, String> headers) {super(auth, headers);}
 
     public Document create(JSONObject request) throws RazorpayException {

@@ -7,10 +7,6 @@ import org.json.JSONObject;
 
 public class ItemClient extends ApiClient{
 
-	ItemClient(String auth) {
-		super(auth);
-	}
-
 	ItemClient(String auth, Map<String, String> headers) {
 		super(auth, headers);
 	}

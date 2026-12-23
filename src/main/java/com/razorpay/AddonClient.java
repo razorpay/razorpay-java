@@ -7,10 +7,6 @@ import org.json.JSONObject;
 
 public class AddonClient extends ApiClient {
 
-  AddonClient(String auth) {
-    super(auth);
-  }
-
   AddonClient(String auth, Map<String, String> headers) {
     super(auth, headers);
   }

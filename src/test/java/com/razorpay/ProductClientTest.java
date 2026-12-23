@@ -11,7 +11,7 @@ import static org.junit.Assert.*;
 public class ProductClientTest extends BaseTest{
 
     @InjectMocks
-    protected ProductClient productClient = new ProductClient(TEST_SECRET_KEY);
+    protected ProductClient productClient = new ProductClient(TEST_SECRET_KEY, NO_HEADERS);
     private static final String ACCOUNT_ID = "acc_GRWKk7qQsLnDjX";
 
     private static final String TNC_ID = "tnc_map_HjOVhIdpVDZ0FB";

@@ -9,10 +9,6 @@ import okhttp3.Response;
 
 public class QrCodeClient extends ApiClient {
 
-    QrCodeClient(String auth) {
-        super(auth);
-    }
-
     QrCodeClient(String auth, Map<String, String> headers) {
         super(auth, headers);
     }

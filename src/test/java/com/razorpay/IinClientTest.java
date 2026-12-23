@@ -11,7 +11,7 @@ import static org.junit.Assert.*;
 
 public class IinClientTest extends BaseTest{
     @InjectMocks
-    protected IinClient iinClient = new IinClient(TEST_SECRET_KEY);
+    protected IinClient iinClient = new IinClient(TEST_SECRET_KEY, NO_HEADERS);
 
     private static final String TOKEN_IIN = "412345";
 

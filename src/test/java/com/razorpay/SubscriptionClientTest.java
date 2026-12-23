@@ -28,7 +28,7 @@ public class SubscriptionClientTest extends BaseTest {
     public static final String ADDON_ITEM_ID = "item_00000000000001";
     public static final String TEST_OFFER = "TEST_OFFER";
     @InjectMocks
-    private SubscriptionClient subscriptionClient = new SubscriptionClient(TEST_SECRET_KEY);
+    private SubscriptionClient subscriptionClient = new SubscriptionClient(TEST_SECRET_KEY, NO_HEADERS);
 
     @Test
     public void testCreate() throws IOException, RazorpayException {

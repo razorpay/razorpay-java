@@ -1,6 +1,5 @@
 package com.razorpay;
 
-import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
@@ -11,10 +10,6 @@ import okhttp3.Response;
 public class PaymentClient extends ApiClient {
 
   private RefundClient refundClient;
-
-  PaymentClient(String auth) {
-    this(auth, Collections.<String, String>emptyMap());
-  }
 
   PaymentClient(String auth, Map<String, String> headers) {
     super(auth, headers);

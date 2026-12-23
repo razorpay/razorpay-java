@@ -7,10 +7,6 @@ import java.util.Map;
 
 public class FundAccountClient extends ApiClient{
 
-	FundAccountClient(String auth) {
-		super(auth);
-	}
-
 	FundAccountClient(String auth, Map<String, String> headers) {
 		super(auth, headers);
 	}

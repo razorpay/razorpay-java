@@ -23,7 +23,8 @@ public class OAuthTokenClient extends ApiClient {
     private final PayloadValidator payloadValidator;
 
     public OAuthTokenClient() throws RazorpayException {
-        super();
+        // Not tied to a RazorpayClient, so it never sends custom headers.
+        super(null, Collections.<String, String>emptyMap());
         ApiUtils.createHttpClientInstance(false);
         this.payloadValidator = new PayloadValidator();
     }

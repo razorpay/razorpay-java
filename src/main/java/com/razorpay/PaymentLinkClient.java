@@ -9,10 +9,6 @@ import okhttp3.Response;
 
 public class PaymentLinkClient extends ApiClient {
 
-    PaymentLinkClient(String auth) {
-        super(auth);
-    }
-
     PaymentLinkClient(String auth, Map<String, String> headers) {
         super(auth, headers);
     }
