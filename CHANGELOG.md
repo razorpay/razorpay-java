@@ -1,5 +1,10 @@
 # Changelog
 
+## Version 1.4.11 - 2026-12-23
+* fix: headers added with `addHeaders()` now stay on the client they were added to. Previously they were also sent by every other client in the same application.
+* fix: creating a client no longer leaves a file open each time.
+* `addHeaders()` now rejects invalid headers straight away.
+
 ## Version 1.4.10 - 2026-07-29
 * feat: expose structured API error data in `RazorpayException`
   * `ApiClient` now parses the API error body and attaches it to the exception, so callers no longer need to parse the response themselves
