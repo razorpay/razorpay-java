@@ -1,11 +1,15 @@
 package com.razorpay;
 
+import java.net.Proxy;
 import java.util.Map;
+import java.util.Objects;
 import java.util.TreeMap;
 import java.util.concurrent.ConcurrentSkipListMap;
 
+import okhttp3.Authenticator;
 import okhttp3.Credentials;
 import okhttp3.Headers;
+import okhttp3.OkHttpClient;
 
 public class RazorpayClient {
 
@@ -113,6 +117,39 @@ public class RazorpayClient {
       validated.put(name, header.getValue());
     }
     this.headers.putAll(validated);
+    return this;
+  }
+
+  /**
+   * Configure a proxy for this client. Call before making requests.
+   * Pass {@code null} to use the system proxy selector, or {@link Proxy#NO_PROXY}
+   * to connect directly.
+   *
+   * @param proxy proxy to use, or {@code null} to use the system selector
+   * @return this client
+   */
+  public RazorpayClient setProxy(Proxy proxy) {
+    return setProxy(proxy, Authenticator.NONE);
+  }
+
+  /**
+   * Configure a proxy and an authenticator for proxy challenges. Call before making requests.
+   *
+   * @param proxy proxy to use, or {@code null} to use the system selector
+   * @param proxyAuthenticator authenticator for proxy challenges
+   * @return this client
+   */
+  public RazorpayClient setProxy(Proxy proxy, Authenticator proxyAuthenticator) {
+    Objects.requireNonNull(proxyAuthenticator, "proxyAuthenticator");
+    OkHttpClient httpClient = ApiUtils.createProxyClient(proxy, proxyAuthenticator);
+    ApiClient[] resources = {
+        payments, refunds, orders, invoices, cards, customers, transfers, subscriptions,
+        addons, plans, settlement, qrCode, paymentLink, items, fundAccount, virtualAccounts,
+        token, iin, account, stakeholder, product, webhook, document, dispute, bankAccount
+    };
+    for (ApiClient resource : resources) {
+      resource.setHttpClient(httpClient);
+    }
     return this;
   }
 }
