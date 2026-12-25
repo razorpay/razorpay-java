@@ -1,6 +1,7 @@
 package com.razorpay;
 
 import java.util.List;
+import java.util.Map;
 
 import org.json.JSONObject;
 
@@ -8,8 +9,8 @@ import okhttp3.Response;
 
 public class PaymentLinkClient extends ApiClient {
 
-    PaymentLinkClient(String auth) {
-        super(auth);
+    PaymentLinkClient(String auth, Map<String, String> headers) {
+        super(auth, headers);
     }
 
     public PaymentLink create(JSONObject request) throws RazorpayException {

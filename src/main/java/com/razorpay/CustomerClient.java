@@ -1,13 +1,14 @@
 package com.razorpay;
 
 import java.util.List;
+import java.util.Map;
 
 import org.json.JSONObject;
 
 public class CustomerClient extends ApiClient {
 
-  CustomerClient(String auth) {
-    super(auth);
+  CustomerClient(String auth, Map<String, String> headers) {
+    super(auth, headers);
   }
 
   public Customer create(JSONObject request) throws RazorpayException {

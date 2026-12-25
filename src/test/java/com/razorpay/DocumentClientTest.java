@@ -9,7 +9,7 @@ import static org.junit.Assert.*;
 public class DocumentClientTest extends BaseTest{
 
     @InjectMocks
-    protected DocumentClient documentClient = new DocumentClient(TEST_SECRET_KEY);
+    protected DocumentClient documentClient = new DocumentClient(TEST_SECRET_KEY, NO_HEADERS);
 
     private static final String DOCUMENT_ID = "doc_EsyWjHrfzb59Re";
 

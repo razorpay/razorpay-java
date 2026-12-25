@@ -12,7 +12,7 @@ import static org.junit.Assert.*;
 public class PlanClientTest extends BaseTest{
 
     @InjectMocks
-    protected PlanClient planClient = new PlanClient(TEST_SECRET_KEY);
+    protected PlanClient planClient = new PlanClient(TEST_SECRET_KEY, NO_HEADERS);
 
     private static final String PLAN_ID = "plan_00000000000001";
     

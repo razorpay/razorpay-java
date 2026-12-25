@@ -1,11 +1,12 @@
 package com.razorpay;
 
+import java.util.Map;
+
 import org.json.JSONObject;
 
 public class AccountClient extends ApiClient {
 
-    private AccountClient accountClient;
-    AccountClient(String auth) {super(auth);}
+    AccountClient(String auth, Map<String, String> headers) {super(auth, headers);}
 
     public Account create(JSONObject request) throws RazorpayException {
         return post(Constants.VERSION_V2, Constants.ACCOUNT_CREATE, request);

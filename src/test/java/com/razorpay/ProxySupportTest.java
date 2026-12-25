@@ -252,6 +252,60 @@ public class ProxySupportTest {
     verifyMultiRoundAuthentication("Custom", "Custom", custom);
   }
 
+  @Test
+  public void keepsClientHeadersInsideTheTunnelAcrossTransfersAndNestedRefunds() throws Exception {
+    try (MockWebServer first = server(true); MockWebServer second = server(true)) {
+      enqueueTunnel(first);
+      first.enqueue(collection());
+      first.enqueue(entity("refund"));
+      enqueueTunnel(second);
+      second.enqueue(entity("order"));
+      RazorpayClient one = newBasicClient().setProxy(proxy(first));
+      RazorpayClient two = newBasicClient().setProxy(proxy(second));
+      one.addHeaders(Collections.singletonMap("X-Client", "first"));
+      one.payments.transfer("pay_test", new JSONObject());
+      two.orders.fetch("order_test");
+      one.addHeaders(Collections.singletonMap("x-client", "updated"));
+      one.payments.refund(new JSONObject());
+
+      for (MockWebServer server : new MockWebServer[] {first, second}) {
+        RecordedRequest connect = take(server);
+        assertConnect(connect);
+        assertNull(connect.getHeader("X-Client"));
+      }
+      assertEquals("first", take(first).getHeader("X-Client"));
+      assertNull(take(second).getHeader("X-Client"));
+      assertEquals(Collections.singletonList("updated"), take(first).getHeaders().values("X-Client"));
+    }
+  }
+
+  @Test
+  public void keepsProxyAuthorizationOutOfCustomDestinationHeaders() throws Exception {
+    try (MockWebServer server = server(true)) {
+      enqueueTunnel(server);
+      server.enqueue(entity("order"));
+      RazorpayClient client = newBasicClient().setProxy(proxy(server));
+      client.addHeaders(Collections.singletonMap("proxy-authorization", syntheticValue()));
+      client.orders.fetch("order_test");
+      assertNull(take(server).getHeader("Proxy-Authorization"));
+      assertNull(take(server).getHeader("Proxy-Authorization"));
+    }
+  }
+
+  @Test
+  public void boundsRepeatedCustomChallengesOnOneConnection() throws Exception {
+    try (MockWebServer server = server(false)) {
+      for (int i = 0; i < 22; i++) {
+        server.enqueue(new MockResponse().setResponseCode(407).addHeader("Proxy-Authenticate", "Custom"));
+      }
+      server.enqueue(new MockResponse().setResponseCode(502));
+      RazorpayClient client = newBasicClient().setProxy(proxy(server), (route, response) ->
+          response.request().newBuilder().header("Proxy-Authorization", "Custom " + syntheticValue()).build());
+      assertThrows(RazorpayException.class, () -> client.orders.fetch("order_test"));
+      assertEquals(21, server.getRequestCount());
+    }
+  }
+
   private static void verifyMultiRoundAuthentication(String firstChallenge, String secondChallenge,
       String authorization) throws Exception {
     try (MockWebServer server = server(true)) {

@@ -13,7 +13,7 @@ import static org.junit.Assert.*;
 public class DisputeClientTest extends BaseTest{
 
     @InjectMocks
-    protected DisputeClient disputeClient = new DisputeClient(TEST_SECRET_KEY);
+    protected DisputeClient disputeClient = new DisputeClient(TEST_SECRET_KEY, NO_HEADERS);
 
     private static final String DISPUTE_ID = "disp_AHfqOvkldwsbqt";
 

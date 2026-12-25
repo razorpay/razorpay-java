@@ -2,13 +2,13 @@ package com.razorpay;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.Proxy;
 import java.net.ProxySelector;
 import java.security.KeyStore;
 import java.security.KeyStoreException;
 import java.security.NoSuchAlgorithmException;
 import java.util.Arrays;
-import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
@@ -33,8 +33,12 @@ import okhttp3.MediaType;
 
 class ApiUtils {
 
+  private static final String PROPERTIES_FILE = "/project.properties";
+
+  // OkHttp 3.10 limits tunnel reconnects, but a proxy can keep challenging on the same socket.
+  private static final int MAX_PROXY_AUTH_RETRIES = 20;
+
   private static OkHttpClient client;
-  private static Map<String, String> headers = new HashMap<String, String>();
 
   private static String version = null;
 
@@ -59,10 +63,19 @@ class ApiUtils {
       }
     }
 
-    Properties properties = new Properties();
-    try {
-      properties.load(ApiUtils.class.getResourceAsStream("/project.properties"));
-      version = (String) properties.get("version");
+    if (version == null) {
+      version = loadSdkVersion();
+    }
+  }
+
+  private static String loadSdkVersion() throws RazorpayException {
+    try (InputStream stream = ApiUtils.class.getResourceAsStream(PROPERTIES_FILE)) {
+      if (stream == null) {
+        throw new RazorpayException("Unable to load " + PROPERTIES_FILE);
+      }
+      Properties properties = new Properties();
+      properties.load(stream);
+      return properties.getProperty("version");
     } catch (IOException e) {
       throw new RazorpayException(e.getMessage());
     }
@@ -79,21 +92,25 @@ class ApiUtils {
           Object tag = request.tag();
           ProxyChallenge previous = tag instanceof ProxyChallenge ? (ProxyChallenge) tag : null;
           if (previous != null) {
+            if (previous.attempts >= MAX_PROXY_AUTH_RETRIES) {
+              return null;
+            }
             request = request.newBuilder().tag(previous.originalTag).build();
             response = response.newBuilder().request(request).build();
           }
           Request retry = proxyAuthenticator.authenticate(route, response);
-          String authorization = retry == null ? null : retry.header("Proxy-Authorization");
-          if (authorization == null || !authorization.regionMatches(true, 0, "Basic ", 0, 6)) {
-            return retry;
-          }
-          // A changed challenge or request may be a valid next step, even with the same credentials.
-          if (previous != null && previous.headers.equals(challenges)
-              && request.headers().equals(retry.headers())) {
+          if (retry == null) {
             return null;
           }
+          String authorization = retry.header("Proxy-Authorization");
+          // A changed challenge or request may be a valid next step, even with the same credentials.
+          if (previous != null && authorization != null && authorization.regionMatches(true, 0, "Basic ", 0, 6)
+              && previous.headers.equals(challenges) && request.headers().equals(retry.headers())) {
+            return null;
+          }
+          int attempts = previous == null ? 1 : previous.attempts + 1;
           Object originalTag = retry.tag() == retry ? null : retry.tag();
-          return retry.newBuilder().tag(new ProxyChallenge(challenges, originalTag)).build();
+          return retry.newBuilder().tag(new ProxyChallenge(challenges, originalTag, attempts)).build();
         });
     if (proxy == null) {
       builder.proxySelector(ProxySelector.getDefault());
@@ -104,10 +121,12 @@ class ApiUtils {
   private static final class ProxyChallenge {
     private final List<String> headers;
     private final Object originalTag;
+    private final int attempts;
 
-    private ProxyChallenge(List<String> headers, Object originalTag) {
+    private ProxyChallenge(List<String> headers, Object originalTag, int attempts) {
       this.headers = headers;
       this.originalTag = originalTag;
+      this.attempts = attempts;
     }
   }
 
@@ -115,18 +134,18 @@ class ApiUtils {
     GET, POST, PUT, PATCH, DELETE
   }
 
-  static Response postRequest(String version, String path, JSONObject requestObject, String auth)
-          throws RazorpayException {
-    return postRequest(version, path, requestObject, auth, Constants.API);
+  static Response postRequest(String version, String path, JSONObject requestObject, String auth,
+      Map<String, String> headers) throws RazorpayException {
+    return postRequest(version, path, requestObject, auth, Constants.API, headers);
   }
 
-  static Response postRequest(String version, String path, JSONObject requestObject, String auth, String host)
-      throws RazorpayException {
-    return postRequest(version, path, requestObject, auth, host, null);
+  static Response postRequest(String version, String path, JSONObject requestObject, String auth, String host,
+      Map<String, String> headers) throws RazorpayException {
+    return postRequest(version, path, requestObject, auth, host, headers, null);
   }
 
-  static Response postRequest(String version, String path, JSONObject requestObject, String auth, String host, OkHttpClient httpClient)
-      throws RazorpayException {
+  static Response postRequest(String version, String path, JSONObject requestObject, String auth, String host,
+      Map<String, String> headers, OkHttpClient httpClient) throws RazorpayException {
 
     HttpUrl.Builder builder = getBuilder(version, path, host);
 
@@ -140,22 +159,22 @@ class ApiUtils {
     }
 
     Request request =
-        createRequest(Method.POST.name(), builder.build().toString(), requestBody, auth);
+        createRequest(Method.POST.name(), builder.build().toString(), requestBody, auth, headers);
     return processRequest(request, httpClient);
   }
 
-  static Response putRequest(String version, String path, JSONObject requestObject, String auth)
-          throws RazorpayException {
-    return putRequest(version, path, requestObject, auth, Constants.API);
+  static Response putRequest(String version, String path, JSONObject requestObject, String auth,
+      Map<String, String> headers) throws RazorpayException {
+    return putRequest(version, path, requestObject, auth, Constants.API, headers);
   }
 
-  static Response putRequest(String version, String path, JSONObject requestObject, String auth, String host)
-      throws RazorpayException {
-    return putRequest(version, path, requestObject, auth, host, null);
+  static Response putRequest(String version, String path, JSONObject requestObject, String auth, String host,
+      Map<String, String> headers) throws RazorpayException {
+    return putRequest(version, path, requestObject, auth, host, headers, null);
   }
 
-  static Response putRequest(String version, String path, JSONObject requestObject, String auth, String host, OkHttpClient httpClient)
-      throws RazorpayException {
+  static Response putRequest(String version, String path, JSONObject requestObject, String auth, String host,
+      Map<String, String> headers, OkHttpClient httpClient) throws RazorpayException {
 
     HttpUrl.Builder builder = getBuilder(version, path, host);
 
@@ -163,22 +182,22 @@ class ApiUtils {
     RequestBody requestBody = RequestBody.create(Constants.MEDIA_TYPE_JSON, requestContent);
 
     Request request =
-        createRequest(Method.PUT.name(), builder.build().toString(), requestBody, auth);
+        createRequest(Method.PUT.name(), builder.build().toString(), requestBody, auth, headers);
     return processRequest(request, httpClient);
   }
 
-  static Response patchRequest(String version, String path, JSONObject requestObject, String auth)
-          throws RazorpayException {
-    return patchRequest(version, path, requestObject, auth, Constants.API);
+  static Response patchRequest(String version, String path, JSONObject requestObject, String auth,
+      Map<String, String> headers) throws RazorpayException {
+    return patchRequest(version, path, requestObject, auth, Constants.API, headers);
   }
 
-  static Response patchRequest(String version, String path, JSONObject requestObject, String auth, String host)
-      throws RazorpayException {
-    return patchRequest(version, path, requestObject, auth, host, null);
+  static Response patchRequest(String version, String path, JSONObject requestObject, String auth, String host,
+      Map<String, String> headers) throws RazorpayException {
+    return patchRequest(version, path, requestObject, auth, host, headers, null);
   }
 
-  static Response patchRequest(String version, String path, JSONObject requestObject, String auth, String host, OkHttpClient httpClient)
-      throws RazorpayException {
+  static Response patchRequest(String version, String path, JSONObject requestObject, String auth, String host,
+      Map<String, String> headers, OkHttpClient httpClient) throws RazorpayException {
 
     HttpUrl.Builder builder = getBuilder(version, path, host);
 
@@ -186,46 +205,46 @@ class ApiUtils {
     RequestBody requestBody = RequestBody.create(Constants.MEDIA_TYPE_JSON, requestContent);
 
     Request request =
-        createRequest(Method.PATCH.name(), builder.build().toString(), requestBody, auth);
+        createRequest(Method.PATCH.name(), builder.build().toString(), requestBody, auth, headers);
     return processRequest(request, httpClient);
   }
 
-  static Response getRequest(String version, String path, JSONObject requestObject, String auth)
-          throws RazorpayException {
-    return getRequest(version, path, requestObject, auth, Constants.API);
+  static Response getRequest(String version, String path, JSONObject requestObject, String auth,
+      Map<String, String> headers) throws RazorpayException {
+    return getRequest(version, path, requestObject, auth, Constants.API, headers);
   }
 
-  static Response getRequest(String version, String path, JSONObject requestObject, String auth, String host)
-      throws RazorpayException {
-    return getRequest(version, path, requestObject, auth, host, null);
+  static Response getRequest(String version, String path, JSONObject requestObject, String auth, String host,
+      Map<String, String> headers) throws RazorpayException {
+    return getRequest(version, path, requestObject, auth, host, headers, null);
   }
 
-  static Response getRequest(String version, String path, JSONObject requestObject, String auth, String host, OkHttpClient httpClient)
-      throws RazorpayException {
+  static Response getRequest(String version, String path, JSONObject requestObject, String auth, String host,
+      Map<String, String> headers, OkHttpClient httpClient) throws RazorpayException {
 
     HttpUrl.Builder builder = getBuilder(version, path, host);
     addQueryParams(builder, requestObject);
-    Request request = createRequest(Method.GET.name(), builder.build().toString(), null, auth);
+    Request request = createRequest(Method.GET.name(), builder.build().toString(), null, auth, headers);
     return processRequest(request, httpClient);
   }
 
-  static Response deleteRequest(String version, String path, JSONObject requestObject, String auth)
-          throws RazorpayException {
-    return deleteRequest(version, path, requestObject, auth, Constants.API);
+  static Response deleteRequest(String version, String path, JSONObject requestObject, String auth,
+      Map<String, String> headers) throws RazorpayException {
+    return deleteRequest(version, path, requestObject, auth, Constants.API, headers);
   }
 
-  static Response deleteRequest(String version, String path, JSONObject requestObject, String auth, String host)
-      throws RazorpayException {
-    return deleteRequest(version, path, requestObject, auth, host, null);
+  static Response deleteRequest(String version, String path, JSONObject requestObject, String auth, String host,
+      Map<String, String> headers) throws RazorpayException {
+    return deleteRequest(version, path, requestObject, auth, host, headers, null);
   }
 
-  static Response deleteRequest(String version, String path, JSONObject requestObject, String auth, String host, OkHttpClient httpClient)
-      throws RazorpayException {
+  static Response deleteRequest(String version, String path, JSONObject requestObject, String auth, String host,
+      Map<String, String> headers, OkHttpClient httpClient) throws RazorpayException {
 
     HttpUrl.Builder builder = getBuilder(version, path, host);
     addQueryParams(builder, requestObject);
 
-    Request request = createRequest(Method.DELETE.name(), builder.build().toString(), null, auth);
+    Request request = createRequest(Method.DELETE.name(), builder.build().toString(), null, auth, headers);
     return processRequest(request, httpClient);
   }
 
@@ -256,7 +275,7 @@ class ApiUtils {
   }
 
   private static Request createRequest(String method, String url, RequestBody requestBody,
-      String auth) {
+      String auth, Map<String, String> headers) {
     Request.Builder builder =
         new Request.Builder().url(url);
 
@@ -267,8 +286,13 @@ class ApiUtils {
     builder.addHeader(Constants.USER_AGENT,
         "Razorpay/v1 JAVASDK/" + version + " Java/" + System.getProperty("java.version"));
 
-    for (Map.Entry<String, String> header : headers.entrySet()) {
-      builder.addHeader(header.getKey(), header.getValue());
+    if (headers != null) {
+      for (Map.Entry<String, String> header : headers.entrySet()) {
+        // Only the proxy authenticator may set credentials on the CONNECT request.
+        if (!"Proxy-Authorization".equalsIgnoreCase(header.getKey())) {
+          builder.addHeader(header.getKey(), header.getValue());
+        }
+      }
     }
 
     return builder.method(method, requestBody).build();
@@ -293,10 +317,6 @@ class ApiUtils {
     }
   }
 
-  static void addHeaders(Map<String, String> header) {
-    headers.putAll(header);
-  }
-  
   private static X509TrustManager createDefaultTrustManager() throws NoSuchAlgorithmException, KeyStoreException {
     TrustManagerFactory trustManagerFactory = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
     trustManagerFactory.init((KeyStore) null);

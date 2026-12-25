@@ -27,6 +27,8 @@ public class BaseTest {
 
     static final String TEST_SECRET_KEY = "test";
 
+    static final Map<String, String> NO_HEADERS = Collections.emptyMap();
+
     @Before
     public void setUp() throws Exception {
 

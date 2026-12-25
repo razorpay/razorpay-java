@@ -3,12 +3,20 @@ package com.razorpay;
 import java.net.Proxy;
 import java.util.Map;
 import java.util.Objects;
+import java.util.TreeMap;
+import java.util.concurrent.ConcurrentSkipListMap;
 
 import okhttp3.Authenticator;
 import okhttp3.Credentials;
+import okhttp3.Headers;
 import okhttp3.OkHttpClient;
 
 public class RazorpayClient {
+
+  // Custom headers scoped to this client instance only, shared by reference with its sub-clients.
+  // Names are compared ignoring case, as in HTTP, so re-adding a header in another case replaces it.
+  private final Map<String, String> headers =
+      new ConcurrentSkipListMap<String, String>(String.CASE_INSENSITIVE_ORDER);
 
   public PaymentClient payments;
   public RefundClient refunds;
@@ -54,35 +62,61 @@ public class RazorpayClient {
   }
   private void initializeResources(String auth, Boolean enableLogging) throws RazorpayException {
     ApiUtils.createHttpClientInstance(enableLogging);
-    payments = new PaymentClient(auth);
-    refunds = new RefundClient(auth);
-    orders = new OrderClient(auth);
-    invoices = new InvoiceClient(auth);
-    cards = new CardClient(auth);
-    customers = new CustomerClient(auth);
-    transfers = new TransferClient(auth);
-    subscriptions = new SubscriptionClient(auth);
-    addons = new AddonClient(auth);
-    plans = new PlanClient(auth);
-    settlement = new SettlementClient(auth);
-    qrCode = new QrCodeClient(auth);
-    paymentLink = new PaymentLinkClient(auth);
-    items = new ItemClient(auth);
-    fundAccount = new FundAccountClient(auth);
-    virtualAccounts = new VirtualAccountClient(auth);
-    token = new TokenClient(auth);
-    iin = new IinClient(auth);
-    account = new AccountClient(auth);
-    stakeholder = new StakeholderClient(auth);
-    product = new ProductClient(auth);
-    webhook = new WebhookClient(auth);
-    document = new DocumentClient(auth);
-    dispute = new DisputeClient(auth);
-    bankAccount = new BankAccountClient(auth);
+    payments = new PaymentClient(auth, headers);
+    refunds = new RefundClient(auth, headers);
+    orders = new OrderClient(auth, headers);
+    invoices = new InvoiceClient(auth, headers);
+    cards = new CardClient(auth, headers);
+    customers = new CustomerClient(auth, headers);
+    transfers = new TransferClient(auth, headers);
+    subscriptions = new SubscriptionClient(auth, headers);
+    addons = new AddonClient(auth, headers);
+    plans = new PlanClient(auth, headers);
+    settlement = new SettlementClient(auth, headers);
+    qrCode = new QrCodeClient(auth, headers);
+    paymentLink = new PaymentLinkClient(auth, headers);
+    items = new ItemClient(auth, headers);
+    fundAccount = new FundAccountClient(auth, headers);
+    virtualAccounts = new VirtualAccountClient(auth, headers);
+    token = new TokenClient(auth, headers);
+    iin = new IinClient(auth, headers);
+    account = new AccountClient(auth, headers);
+    stakeholder = new StakeholderClient(auth, headers);
+    product = new ProductClient(auth, headers);
+    webhook = new WebhookClient(auth, headers);
+    document = new DocumentClient(auth, headers);
+    dispute = new DisputeClient(auth, headers);
+    bankAccount = new BankAccountClient(auth, headers);
   }
 
+  /**
+   * Adds headers sent with every subsequent request made through this client instance.
+   * Headers are not shared with other {@code RazorpayClient} instances.
+   *
+   * <p>The headers are validated before any are added, so an invalid map leaves this client unchanged.
+   *
+   * @param headers header names and values to add; an existing header with the same name, ignoring
+   *     case, is replaced
+   * @return this client
+   * @throws NullPointerException if {@code headers}, or any header name or value in it, is null
+   * @throws IllegalArgumentException if a header name is empty, a name or value contains a character
+   *     not allowed in an HTTP header, such as CR or LF, or {@code headers} contains the same name more
+   *     than once in different cases
+   */
   public RazorpayClient addHeaders(Map<String, String> headers) {
-    ApiUtils.addHeaders(headers);
+    Map<String, String> validated = new TreeMap<String, String>(String.CASE_INSENSITIVE_ORDER);
+    // Same checks OkHttp applies when sending, so a bad header fails here instead of on every later request.
+    Headers.Builder validator = new Headers.Builder();
+    for (Map.Entry<String, String> header : headers.entrySet()) {
+      String name = header.getKey();
+      validator.add(name, header.getValue());
+      // Which of two spellings would win depends on the caller's map order, so refuse to guess.
+      if (validated.containsKey(name)) {
+        throw new IllegalArgumentException("Header name given more than once, ignoring case: " + name);
+      }
+      validated.put(name, header.getValue());
+    }
+    this.headers.putAll(validated);
     return this;
   }
 
@@ -106,7 +140,8 @@ public class RazorpayClient {
    * @return this client
    */
   public RazorpayClient setProxy(Proxy proxy, Authenticator proxyAuthenticator) {
-    OkHttpClient httpClient = ApiUtils.createProxyClient(proxy, Objects.requireNonNull(proxyAuthenticator, "proxyAuthenticator"));
+    Objects.requireNonNull(proxyAuthenticator, "proxyAuthenticator");
+    OkHttpClient httpClient = ApiUtils.createProxyClient(proxy, proxyAuthenticator);
     ApiClient[] resources = {
         payments, refunds, orders, invoices, cards, customers, transfers, subscriptions,
         addons, plans, settlement, qrCode, paymentLink, items, fundAccount, virtualAccounts,

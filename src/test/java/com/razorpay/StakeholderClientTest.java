@@ -13,7 +13,7 @@ import static org.junit.Assert.*;
 
 public class StakeholderClientTest extends BaseTest{
     @InjectMocks
-    protected StakeholderClient stakeholderClient= new StakeholderClient(TEST_SECRET_KEY);
+    protected StakeholderClient stakeholderClient= new StakeholderClient(TEST_SECRET_KEY, NO_HEADERS);
 
     private static final String ACCOUNT_ID = "acc_GRWKk7qQsLnDjX";
 

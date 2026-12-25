@@ -12,7 +12,7 @@ import static org.junit.Assert.*;
 public class CardClientTest extends BaseTest{
 
     @InjectMocks
-    protected CardClient cardClientClient = new CardClient(TEST_SECRET_KEY);
+    protected CardClient cardClientClient = new CardClient(TEST_SECRET_KEY, NO_HEADERS);
 
     private static final String CARD_ID = "card_DZon6fd8J3IcA2";
 

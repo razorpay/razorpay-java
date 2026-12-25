@@ -12,7 +12,7 @@ import static org.junit.Assert.*;
 public class PaymentLinkTest extends BaseTest{
 
     @InjectMocks
-    protected PaymentLinkClient paymentLinkClient = new PaymentLinkClient(TEST_SECRET_KEY);
+    protected PaymentLinkClient paymentLinkClient = new PaymentLinkClient(TEST_SECRET_KEY, NO_HEADERS);
 
     private static final String PAYMENTLINK_ID = "plink_ETbyWrRHW2oXVt";
 
