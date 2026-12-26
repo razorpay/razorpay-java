@@ -1,10 +1,12 @@
 package com.razorpay;
 
+import okhttp3.HttpUrl;
 import org.json.JSONObject;
 import org.junit.Test;
 import org.mockito.InjectMocks;
 
 import java.io.IOException;
+import java.util.Arrays;
 
 import static org.junit.Assert.*;
 
@@ -30,9 +32,29 @@ public class OAuthTokenClientTest extends BaseTest {
                 "\"scopes\": [\n        \"read_write\"\n    ]\n" +
                 "}");
 
-        String expectedAuthURL = "https://auth.razorpay.com/authorize?response_type=code&client_id=8DXCMTshWSWECc&redirect_uri=https%3A%2F%2Fexample.com%2Frazorpay_callback&state=NOBYtv8r6c75ex6WZ&scope%5B%5D%3D=read_write";
+        String expectedAuthURL = "https://auth.razorpay.com/authorize?response_type=code&client_id=8DXCMTshWSWECc&redirect_uri=https%3A%2F%2Fexample.com%2Frazorpay_callback&state=NOBYtv8r6c75ex6WZ&scope%5B%5D=read_write";
         String authURL = oAuthTokenClient.getAuthURL(request);
         assertEquals(expectedAuthURL, authURL);
+        HttpUrl parsed = HttpUrl.parse(authURL);
+        assertNotNull(parsed);
+        assertEquals(Arrays.asList("read_write"), parsed.queryParameterValues("scope[]"));
+        assertTrue(parsed.queryParameterValues("scope[]=").isEmpty());
+    }
+
+    @Test
+    public void testGetAuthURLWithMultipleScopes() throws RazorpayException {
+        JSONObject request = new JSONObject("{\n    " +
+                "\"client_id\": \"8DXCMTshWSWECc\",\n    " +
+                "\"redirect_uri\": \"https://example.com/razorpay_callback\",\n    " +
+                "\"state\": \"NOBYtv8r6c75ex6WZ\",\n    " +
+                "\"scopes\": [\n        \"read_only\",\n        \"rx_read_write\"\n    ]\n" +
+                "}");
+
+        String authURL = oAuthTokenClient.getAuthURL(request);
+        HttpUrl parsed = HttpUrl.parse(authURL);
+        assertNotNull(parsed);
+        assertEquals(Arrays.asList("read_only", "rx_read_write"), parsed.queryParameterValues("scope[]"));
+        assertTrue(parsed.queryParameterValues("scope[]=").isEmpty());
     }
 
     @Test

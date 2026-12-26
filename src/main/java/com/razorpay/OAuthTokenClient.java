@@ -47,7 +47,7 @@ public class OAuthTokenClient extends ApiClient {
                 .addQueryParameter("state", state);
 
         for (String scope : scopes) {
-            httpUrlBuilder.addQueryParameter("scope[]=", scope);
+            httpUrlBuilder.addQueryParameter("scope[]", scope);
         }
 
         if (request.has("onboarding_signature")) {
